@@ -5,7 +5,7 @@
 
 Monta ``LoomisProportionsDocker`` con PyQt5 real (el que trae Krita 5.x en el
 flatpak) y un stub del modulo ``krita``, y comprueba el contrato que se rompe
-facil al tocar la UI: las cinco pestanas, el rango del Input Delay (50..5000,
+facil al tocar la UI: las seis pestanas, el rango del Input Delay (50..5000,
 500 por defecto, el mismo intervalo en ``_redraw_timer``), el modelo Loomis con
 sus paneles y que ``_visible_position()`` no dependa de un documento abierto.
 
@@ -142,9 +142,9 @@ class DockerOffscreenTests(unittest.TestCase):
         except (AttributeError, RuntimeError):
             pass
 
-    def test_five_tabs(self):
+    def test_six_tabs(self):
         tabs = self.docker.tabs
-        self.assertEqual(tabs.count(), 5)
+        self.assertEqual(tabs.count(), 6)
         texts = [tabs.tabText(index) for index in range(tabs.count())]
         self.assertEqual(
             [text for text in texts if text.strip()],
@@ -159,6 +159,7 @@ class DockerOffscreenTests(unittest.TestCase):
                 self.plugin.t("tabs.guides"),
                 self.plugin.t("tabs.features"),
                 self.plugin.t("tabs.hair"),
+                self.plugin.t("group.library"),
             ],
         )
 

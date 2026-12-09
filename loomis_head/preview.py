@@ -45,7 +45,7 @@ class HeadPreviewWidget(QWidget):
         self._start = None
         self._q_start = None
         self._roll = False
-        self.setMinimumSize(220, 220)
+        self.setMinimumSize(140, 140)
         self.setCursor(Qt.OpenHandCursor)
 
     def set_model(self, model) -> None:
