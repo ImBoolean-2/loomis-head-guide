@@ -76,6 +76,12 @@ REDRAW_INTERVAL_MS = 500
 DELAY_MIN_MS = 50
 DELAY_MAX_MS = 5000
 DELAY_STEP_MS = 50
+# Compact layout: smallest docker size and the 3D preview's height range, so
+# the panel fits on small screens next to other dockers.
+DOCKER_MIN_WIDTH = 240
+DOCKER_MIN_HEIGHT = 300
+PREVIEW_MIN_HEIGHT = 140
+PREVIEW_MAX_HEIGHT = 240
 # Debounce de settings.json: el Input Delay solo se escribe al dejar de moverse.
 SETTINGS_SAVE_DELAY_MS = 600
 # Color de trazo valido: ``#rgb``, ``#rrggbb`` o ``#aarrggbb``. Evita que un
@@ -494,7 +500,7 @@ class LoomisProportionsDocker(DockWidget):
         self._model_stash = {}
 
         self.setWindowTitle("Loomis Method Head Guide")
-        self.setMinimumSize(320, 420)
+        self.setMinimumSize(DOCKER_MIN_WIDTH, DOCKER_MIN_HEIGHT)
         self.connect_ui()
         self._load_presets()
         self._bind_library()
@@ -1321,6 +1327,7 @@ class LoomisProportionsDocker(DockWidget):
                 "tabs.guides",
                 "tabs.features",
                 "tabs.hair",
+                "group.library",
             )):
                 if index < self.tabs.count():
                     self.tabs.setTabText(index, t(key))
@@ -1401,7 +1408,7 @@ class LoomisProportionsDocker(DockWidget):
         self._apply_language()
 
     def _build_dashboard(self) -> None:
-        """Deja fijos cabeza, preview, vista y biblioteca; el resto en pestanas."""
+        """Deja fijos cabeza, preview y vista; el resto (biblioteca incluida) en pestanas."""
         outer = self.ui.layout()
         scroll = self.ui.scrollArea
         if outer is not None:
@@ -1427,7 +1434,10 @@ class LoomisProportionsDocker(DockWidget):
         axis.addWidget(self.ui.rotZSpin)
         axis.addStretch(1)
         preview_row.addLayout(axis)
-        self.ui.trackballHost.setFixedHeight(240)
+        # Compact layout: the preview shrinks on small screens instead of
+        # forcing 240 px; it grows back up to 240 px when there is room.
+        self.ui.trackballHost.setMinimumHeight(PREVIEW_MIN_HEIGHT)
+        self.ui.trackballHost.setMaximumHeight(PREVIEW_MAX_HEIGHT)
         preview_row.addWidget(self.ui.trackballHost, 1)
         fixed_layout.addLayout(preview_row, 1)
 
@@ -1453,28 +1463,34 @@ class LoomisProportionsDocker(DockWidget):
         self._settings_timer.timeout.connect(self._save_settings)
         # Conectar despues de fijar el valor: el arranque no reescribe settings.
         self.delaySpin.valueChanged.connect(self._on_delay_changed)
-        delay_row = QHBoxLayout()
-        delay_row.addWidget(self.delayLabel)
-        delay_row.addWidget(self.delaySpin, 1)
-        fixed_layout.addLayout(delay_row)
-
-        fixed_layout.addWidget(self.ui.presetGroup)
+        # Delay, library and action buttons live in their own scrollable
+        # "Library" tab (appended last, so tab indices 0..4 are unchanged).
+        library = QWidget()
+        library_layout = QVBoxLayout(library)
+        library_layout.setContentsMargins(0, 0, 0, 0)
 
         actions_row = QGridLayout()
         actions_row.addWidget(self.ui.resetButton, 0, 0)
         actions_row.addWidget(self.ui.resetPositionButton, 0, 1)
         actions_row.addWidget(self.ui.resetSettingsButton, 1, 0)
         actions_row.addWidget(self.ui.saveButton, 1, 1)
-        fixed_layout.addLayout(actions_row)
+        library_layout.addLayout(actions_row)
+
+        delay_row = QHBoxLayout()
+        delay_row.addWidget(self.delayLabel)
+        delay_row.addWidget(self.delaySpin, 1)
+        library_layout.addLayout(delay_row)
+
+        library_layout.addWidget(self.ui.presetGroup)
 
         if outer is not None:
-            outer.addWidget(fixed, 0)
+            outer.addWidget(fixed, 1)
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.setUsesScrollButtons(True)
         if outer is not None:
-            outer.addWidget(self.tabs, 1)
+            outer.addWidget(self.tabs, 3)
 
         settings_layout = scroll.widget().layout() if scroll.widget() is not None else None
         if settings_layout is not None:
@@ -1505,6 +1521,9 @@ class LoomisProportionsDocker(DockWidget):
 
         self.hair_page, self.hair_page_layout = self._page(self.hair_panel)
         self.tabs.addTab(self.hair_page, t("tabs.hair"))
+
+        self.library_page, self.library_page_layout = self._page(library)
+        self.tabs.addTab(self.library_page, t("group.library"))
 
     def _page(self, widget: QWidget):
         """Envuelve un panel en una pestana con scroll propio."""
