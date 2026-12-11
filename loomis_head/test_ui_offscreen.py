@@ -75,7 +75,13 @@ def _install_krita_stub(qtw):
             self._widget = None
 
         def setWidget(self, widget):
+            # Krita aloja el widget del docker dentro del dock; sin esto el
+            # .ui quedaria como hijo sin padre y nada seria visible.
             self._widget = widget
+            widget.setParent(self)
+            layout = self.layout() or qtw.QVBoxLayout(self)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(widget)
 
         def widget(self):
             return self._widget
@@ -162,6 +168,68 @@ class DockerOffscreenTests(unittest.TestCase):
                 self.plugin.t("group.library"),
             ],
         )
+
+    def test_apply_button_fuera_de_tabs(self):
+        """``Aplicar al lienzo`` no puede quedar escondido dentro de una pestana."""
+        docker = self.docker
+        save = docker.ui.saveButton
+        tabs = docker.tabs
+        self.assertFalse(tabs.isAncestorOf(save))
+        docker.resize(361, 400)
+        docker.show()
+        self.app.processEvents()
+        self.assertTrue(save.isVisible(), "Aplicar al lienzo no se ve a 361x400")
+
+    def test_compact_min_size(self):
+        """El suelo real del docker es el del .ui, no el numero pedido a mano."""
+        docker = self.docker
+        hint = docker.minimumSizeHint()
+        self.assertLessEqual(
+            hint.width(), 380, f"el docker pide {hint.width()} px de ancho minimo"
+        )
+        self.assertLessEqual(
+            hint.height(), 420, f"el docker pide {hint.height()} px de alto minimo"
+        )
+
+    def test_library_actions_accesibles(self):
+        """Con Library activa, resets, Delay y presets estan en la pagina y visibles."""
+        docker = self.docker
+        docker.resize(361, 400)
+        docker.show()
+        docker.tabs.setCurrentWidget(docker.library_page)
+        self.app.processEvents()
+        page = docker.library_page
+        for widget, label in (
+            (docker.ui.resetButton, "resetButton"),
+            (docker.delaySpin, "delaySpin"),
+            (docker.ui.presetGroup, "presetGroup"),
+        ):
+            self.assertTrue(page.isAncestorOf(widget), f"{label} fuera de Library")
+            self.assertTrue(widget.isVisible(), f"{label} no visible en Library")
+        for button, label in (
+            (docker.ui.resetButton, "resetButton"),
+            (docker.ui.resetPositionButton, "resetPositionButton"),
+            (docker.ui.resetSettingsButton, "resetSettingsButton"),
+        ):
+            self.assertGreater(
+                button.receivers(button.clicked),
+                0,
+                f"{label} perdio la conexion con su slot",
+            )
+
+    def test_tab_bar_scroll_at_min(self):
+        """A 361 px las 6 pestanas siguen accesibles con scroll y Library al final."""
+        docker = self.docker
+        docker.resize(361, 400)
+        docker.show()
+        self.app.processEvents()
+        tabs = docker.tabs
+        self.assertEqual(tabs.count(), 6)
+        self.assertTrue(tabs.tabBar().usesScrollButtons())
+        tabs.setCurrentIndex(5)
+        self.app.processEvents()
+        self.assertIs(tabs.currentWidget(), docker.library_page)
+        self.assertEqual(tabs.tabText(5), self.plugin.t("group.library"))
 
     def test_delay_range_and_timer(self):
         spin = self.docker.delaySpin
