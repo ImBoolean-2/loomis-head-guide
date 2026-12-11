@@ -29,9 +29,10 @@ The improvements in this fork are by **imboolean** (see [CREDITS.md](CREDITS.md)
 
 - **Tabbed docker**: the head, 3D preview, view selector and **Aplicar al lienzo** stay
   fixed; Settings, Move, Guides, Features, Hair and Library live in scrollable tabs.
-- **Compact docker (0.7.14)**: at ~361 px the tab strip scrolls; at 520 px the six tabs
+- **Compact docker (0.7.15)**: at ~361 px the tab strip scrolls; at 520 px the six tabs
   fit (494 px). The `.ui` layout's own floor is about **361 × 373 px** (offscreen, 9 pt
-  font), and `setMinimumSize` asks for 320 × 340.
+  font), and `setMinimumSize` asks for 320 × 340. **Aplicar al lienzo** stays outside the
+  tabs, so it is always visible.
 - **Two head models**: a **Model** combo switches between the **Loomis** construction and a
   low-poly **Asaro** planar bust (face contours with planes, edges, detail level and a
   neck). Each model keeps its own state, so switching back and forth does not lose features
@@ -108,7 +109,7 @@ The improvements in this fork are by **imboolean** (see [CREDITS.md](CREDITS.md)
 
 ### ZIP (recommended)
 
-1. Download `release/loomis-head-guide-0.7.13.zip` (last public build; 0.7.3 to 0.7.12
+1. Download `release/loomis-head-guide-0.7.15.zip` (current build; 0.7.3 to 0.7.14
    were local-only).
 2. In Krita: **Tools → Scripts → Import Python Plugins** and choose the ZIP.
 3. Restart Krita and open **Settings → Configure Krita → Python Plugin Manager**; enable
@@ -126,9 +127,27 @@ cp -r loomis_head loomis_head.desktop \
   ~/.var/app/org.kde.krita/data/krita/pykrita/
 ```
 
-Tested with Krita **5.3.4.1** (Flatpak, PyQt5). The plugin imports Qt through
+Tested with Krita **5.3.5** (Flatpak, PyQt5). The plugin imports Qt through
 `qt_compat.py` and is prepared for **Krita 6 / PyQt6**, but that combination has only been
 simulated, not run on a real Krita 6.
+
+### Actualizar desde 0.7.13 (upgrading from 0.7.13)
+
+The plugin keeps its data **outside** the code folder, in
+`~/.var/app/org.kde.krita/data/krita/loomis_head/` (Flatpak). `pykrita/loomis_head/` is the
+code; `loomis_head/` is your state (`guides.json`, `settings.json`, `presets.json` and the
+logs). The ZIP contains only `loomis_head/` and `loomis_head.desktop`, so importing it
+replaces the code and never touches that folder.
+
+1. Import `release/loomis-head-guide-0.7.15.zip` with **Tools → Scripts → Import Python
+   Plugins**.
+2. Restart Krita.
+3. Your presets, head settings, language, Delay and saved head positions are kept: 0.7.15
+   writes the same files with the same keys as 0.7.13. Manual Move (`transform` /
+   `transformIsDelta`), per-guide `models`, preset `layerTransform` and the normalized
+   position are read unchanged.
+4. If you ever need to start over, back up `loomis_head/` first and restore it after
+   reinstalling; the plugin never writes into `pykrita/`.
 
 ## Undo
 
@@ -160,11 +179,14 @@ language is a JSON file plus one entry in `SUPPORTED` in `i18n.py`.
 Data paths (Flatpak example):
 
 ```text
-~/.var/app/org.kde.krita/data/loomis_head/
+~/.var/app/org.kde.krita/data/krita/loomis_head/
 ├── presets.json    named presets + per-OC presets
 ├── guides.json     per-document head state (position, rotation, parameters, transform)
-└── settings.json   language
+└── settings.json   language and Delay
 ```
+
+This folder is a sibling of `~/.var/app/org.kde.krita/data/krita/pykrita/loomis_head/`,
+not a child: reinstalling or updating the plugin leaves it untouched.
 
 ## Share a head
 
@@ -233,9 +255,9 @@ every silhouette is a chain of segments. Use it to place planes, then draw over 
 > **John Asaro**. Keep the attribution and the modification notice if you redistribute it;
 > the full text and a copy-paste credit line are in
 > [LICENSE-ASSETS.md](LICENSE-ASSETS.md). The plugin code itself stays GPL-3.0-only. The
-> current public build is **0.7.13** (`release/loomis-head-guide-0.7.13.zip` plus the
+> current build is **0.7.15** (`release/loomis-head-guide-0.7.15.zip` plus the
 > cumulative patch); its release notes are in
-> [release/RELEASE-NOTES-0.7.13.md](release/RELEASE-NOTES-0.7.13.md).
+> [release/RELEASE-NOTES-0.7.15.md](release/RELEASE-NOTES-0.7.15.md).
 
 ## Development
 
@@ -244,21 +266,28 @@ cd loomis_head
 python3 -m unittest test_generator test_asaro -v
 ```
 
-The **153** unit tests (76 generator + 77 Asaro) do not need Krita, Qt or PyQt5. The
+The **160** unit tests (83 generator + 77 Asaro) do not need Krita, Qt or PyQt5. The
 docker acceptance test needs Qt but **not** Krita: it builds `LoomisProportionsDocker`
 with a `krita` stub and no document (**16 checks**: six tabs with scroll at 361 px,
 `Aplicar al lienzo` outside the tabs, the library actions visible, Delay 50–5000 ms at
-500, model panels and `_visible_position()`). It skips with `unittest.SkipTest` when no
+500, model panels and `_visible_position()`). A second offscreen file,
+`test_migration_compat.py`, seeds a 0.7.13 state folder and loads it with 0.7.15
+(**6 checks**: settings, presets, guides, `layerTransform`, no new persisted keys, and the
+installer leaving the state folder alone). Both skip with `unittest.SkipTest` when no
 PyQt5/PyQt6 is available, so the plain suite stays green on a host without Qt:
 
 ```bash
 # host: SKIP unless PyQt5 is installed
 python3 loomis_head/test_ui_offscreen.py
+python3 loomis_head/test_migration_compat.py
 
-# Krita's flatpak (PyQt5): real offscreen run
+# Krita's flatpak (PyQt5): real offscreen run, same command for both files
 flatpak run --env=QT_QPA_PLATFORM=offscreen --env=QT_QPA_PLATFORMTHEME= \
   --command=python3 --filesystem=home --filesystem=/tmp org.kde.krita \
   loomis_head/test_ui_offscreen.py
+flatpak run --env=QT_QPA_PLATFORM=offscreen --env=QT_QPA_PLATFORMTHEME= \
+  --command=python3 --filesystem=home --filesystem=/tmp org.kde.krita \
+  loomis_head/test_migration_compat.py
 ```
 
 The UI checks of 0.6.x to 0.7.8 were **ad hoc scripts run inside Krita's flatpak**
@@ -290,6 +319,7 @@ CC BY 4.0-compatible (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)).
 
 - Original **Loomis Head Generator**: lm0ss (2025), GPL-3.0.
 - **Loomis Method Head Guide**: Nedeljko Umjetnik (2026).
+- **Compact docker layout (PR #1)**: gusdeyw, 2026.
 - This fork and improvements: **imboolean** (2026).
 - **Asaro head mesh**: design by **John Asaro**; derivative of **Asaro-head** by
   **ivan4akir** (CC BY 4.0); "Simple Asaro Head" by **fabianoaraujo** (CC BY 4.0) reviewed

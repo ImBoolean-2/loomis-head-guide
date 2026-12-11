@@ -12,34 +12,49 @@ dónde están las cosas. El detalle histórico está en `CHANGELOG.md` y
 - **Plugin instalado en Krita:** `~/.var/app/org.kde.krita/data/krita/pykrita/loomis_head`
   → versión **0.7.13**, backups `.bak-0.7.13-<fecha>` (2 ficheros: `features_dialog.py`,
   `__init__.py`), `.bak-0.7.12-…` (18 ficheros) y anteriores.
-- **Repo git:** main en `bed0baf` (0.7.13 publicada + test QAM); la 0.7.14 vive en la
-  rama **`fase/1-pr1`**, worktree `/tmp/opencode/loomis-f1`, con el merge del PR #1 y sus
-  commits (sin push).
+- **Repo git:** main en `bed0baf` (0.7.13 publicada + test QAM); la release **0.7.15**
+  vive en la rama **`fase/release-0.7.15`**, worktree `/tmp/opencode/loomis-release`,
+  partiendo de `fase/6b-move` (`c5ee6fc`). Incluye el merge del PR #1, F2 y los dos
+  arreglos de la pestaña Mover (sin push).
 - **Release pública:** **0.7.13** (`loomis-head-guide-0.7.13.zip` + `.patch` +
-  `RELEASE-NOTES-0.7.13.md`); 0.7.3–0.7.12 son builds locales y 0.7.2 queda como
-  histórico en `release/`. **0.7.14 está pendiente del gate manual** y no tiene ZIP ni
-  patch todavía.
+  `RELEASE-NOTES-0.7.13.md`); 0.7.3–0.7.14 son builds locales. El paquete **0.7.15** ya
+  está generado en `release/` y verificado en automático; falta la comprobación manual en
+  Krita real y las acciones salientes (push, PR, publicación), que hace el orquestador.
 
-## Estado 0.7.15 (hotfix de prueba, rama `fase/6b-move`)
+## Estado 0.7.15 (rama `fase/release-0.7.15`, paquete generado)
 
-Build **0.7.15** sobre 0.7.14 (`edfba6d`) con dos fixes reportados por el operador en
-Krita real. Worktree: `/tmp/opencode/loomis-hotfix`. **Sin push, sin instalar, sin ZIP ni
-patch**; pendiente del gate manual.
+Release **0.7.15** sobre 0.7.13: layout compacto del PR #1, optimización F2 y los dos
+arreglos de la pestaña Mover. Worktree `/tmp/opencode/loomis-release` (parte de
+`fase/6b-move`, `c5ee6fc`). **Sin push, sin instalar, sin publicar**; las acciones
+salientes (push, PR, foro) las hace el orquestador.
 
 - **Crash del cuaternión**: `euclid.py::Quaternion.get_angle_axis` satura
   `w = max(-1.0, min(1.0, self.w))` antes de `acos`/`sqrt`. Reproduce el
   `ValueError: math domain error` al rotar con X=-7, Y=-180, Z=-180.
-- **Cabeza fuera del lienzo al mover desde la pestaña Mover**: el plugin ahora captura
+- **Cabeza fuera del lienzo al mover desde la pestaña Mover**: el plugin captura
   `N = absoluteTransformation ∘ transformation⁻¹` antes de borrar los shapes, normaliza
   los nuevos con `N` (para que su local vuelva a la base `B`) y usa `N ∘ D ∘ B` como total
   para el X/Y visible. `N` no se persiste en `guides.json` (vive en el `.kra`).
-- **Tests**: `test_generator` + `test_asaro` → **160 OK**; UI offscreen → **16 OK**;
-  `py_compile` OK.
+- **Migración 0.7.13 → 0.7.15**: `loomis_head/test_migration_compat.py` reproduce el
+  layout de Flatpak (`loomis_head/` estado, `pykrita/loomis_head/` código) en un
+  `XDG_DATA_HOME` temporal, siembra `guides.json`/`settings.json`/`presets.json` con la
+  forma 0.7.13 y comprueba carga sin excepción, presets/ajustes/guías restaurados,
+  `layerTransform` leído como delta, cero claves persistidas nuevas y que el instalador no
+  toca el estado. **6 OK**.
+- **Paquete**: `release/loomis-head-guide-0.7.15.zip` (37 entradas; solo `loomis_head/` y
+  `loomis_head.desktop`, sin `.bak`/`__pycache__`/`.pyc` ni estado) y
+  `release/loomis-head-guide-0.7.15.patch` (39 ficheros, +10720/−412, sin `release/` ni
+  `docs/media/`). Patch: `git apply --check -p1` OK sobre export limpio de `b8a762d` y
+  **160 OK** tras aplicar.
+- **Tests**: `test_generator` + `test_asaro` → **160 OK** (83 + 77); UI offscreen → **16
+  OK**; migración → **6 OK**; `py_compile` OK.
+- **Docs**: `release/RELEASE-NOTES-0.7.15.md` (con *Actualizar desde 0.7.13*),
+  `release/UPSTREAM-DIFF-0.7.15.md`, `release/README.md`, `README.md` y
+  `release/PR-1-COMMENT.md` (borrador en inglés, sin publicar).
 - **Gate manual pendiente**: mover/rotar/escalar con la pestaña Mover y redibujar en un
-  lienzo a 300 ppp, más el slider de rotación en ±180. No generar ZIP/patch ni instalar
-  hasta pasarlo. Detalle en `release/RELEASE-NOTES-0.7.15.md`.
+  lienzo a 300 ppp, más el slider de rotación en ±180, antes de publicar.
 
-## Estado 0.7.14 (en `fase/1-pr1`, pendiente de gate manual)
+## Estado 0.7.14 (build local, absorbida por 0.7.15)
 
 Plugin Krita 5.3.5 + PyQt5, con shim PyQt6. 6 pestañas: Ajustes, Mover, Guías, Rasgos,
 Pelo y **Library** (al final). 0.7.14 = 0.7.13 + el layout compacto del **PR #1 de
@@ -62,11 +77,8 @@ gusdeyw** y la optimización del cráneo **F2**, más estas correcciones de dise
   0.7.14: Apply fuera de tabs, mínimo compacto, acciones de Library y scroll a 361 px).
   `test_generator` + `test_asaro`: **153 OK**. `python3 -m py_compile *.py`: OK.
 
-**Gate manual antes de publicar:** F2 ya está integrada y verificada (tests y bench); solo
-falta el gate manual. Abrir el docker en Krita real, estrecharlo a ~361 px y
-comprobar que la barra de pestañas hace scroll, que **Library** es la última y accesible,
-que **Aplicar al lienzo** se ve sin abrir pestañas y que los tres resets siguen
-respondiendo. Solo después: generar ZIP/patch 0.7.14 y actualizar `release/`.
+**Gate manual antes de publicar:** este contenido está absorbido por la 0.7.15; el gate
+manual vigente es el de la sección 0.7.15 (pestaña Mover, slider ±180, redibujo a 300 ppp).
 No instalar 0.7.14 en `~/.var/app/.../pykrita` hasta pasar el gate.
 
 ## Estado actual (0.7.13 publicada)
@@ -127,14 +139,21 @@ Cerrado:
   `pivot.log` registra `base=`, `delta=`, `total=`, `marker=`, `visible=` y, en las líneas
   `draw`, `rerender=aa=…,refresh=…`.
 
-## Lo que falta (gate manual de 0.7.14 en Krita real)
+## Lo que falta (gate manual de 0.7.15 en Krita real)
 
-El gate completo está en `GATE-MANUAL-0.7.14.md` (instalar con `install_f1_test.sh`,
-361 px, 520 px, 320×340, persistencia y `--restore`). Además, sigue vigente lo heredado
-de 0.7.13: el docker a su ancho normal (~520 px) recortaba
-por la derecha la pestaña Rasgos: la fila "Mostrar" pedía 678 px y el `QScrollArea` del
-`.ui` oculta la barra horizontal. Ya va en grid de 2 columnas (mínimo medido 458 px en
-offscreen), pero falta verlo en el docker real:
+El gate de layout sigue en `GATE-MANUAL-0.7.14.md` (instalar con `install_f1_test.sh`,
+361 px, 520 px, 320×340, persistencia y `--restore`), más los dos checks nuevos de 0.7.15:
+
+1. **Pestaña Mover**: mover/rotar/escalar la capa entera y redibujar (cambiar un slider) en
+   un lienzo a 300 ppp. La cabeza debe quedar completa, en el sitio, y el X/Y del docker
+   debe coincidir con el "Position" de Krita. Repetir tras guardar/cerrar/reabrir el `.kra`.
+2. **Slider de rotación**: llevarlo a ±180 con X/Y/Z extremos; no debe aparecer
+   `ValueError: math domain error` y la preview debe seguir respondiendo.
+
+Además, sigue vigente lo heredado de 0.7.13: el docker a su ancho normal (~520 px)
+recortaba por la derecha la pestaña Rasgos: la fila "Mostrar" pedía 678 px y el
+`QScrollArea` del `.ui` oculta la barra horizontal. Ya va en grid de 2 columnas (mínimo
+medido 458 px en offscreen), pero falta verlo en el docker real:
 
 1. Abrir el docker sin ensanchar: pestaña **Rasgos** → la fila "Mostrar" debe verse entera
    en 2–3 líneas (Ojos/Cejas, Nariz/Orejas, Curva de boca), sin recorte a la derecha.
@@ -142,12 +161,12 @@ offscreen), pero falta verlo en el docker real:
 3. Estrechar el docker a ~400 px: solo debe aparecer scroll **vertical**; si algo se
    recorta, adjuntar el ancho y una captura.
 
-**Validar en Krita real el 0.7.12.** El bug de base era la caché/proyección de la capa
-vectorial: los shapes y `content.svg` estaban bien, pero `mergedimage.png` del `.kra` salía
-cortado por una línea vertical y el lienzo no se arreglaba hasta reabrir el documento.
+**Validar en Krita real la caché/proyección de la capa vectorial (0.7.12).** Los shapes y
+`content.svg` estaban bien, pero `mergedimage.png` del `.kra` salía cortado por una línea
+vertical y el lienzo no se arreglaba hasta reabrir el documento.
 `_force_layer_rerender()` lo corrige (toggle de `setAntialiased()` + `refreshProjection()`
 tras reaplicar el delta), pero no se ha podido probar con un `.kra` real desde este
-entorno. Prueba, con Krita **reiniciado** para cargar 0.7.13:
+entorno. Prueba, con Krita **reiniciado** para cargar 0.7.15:
 
 1. Rotar (X/Y/Z) y mover con Move/Transform (A→B): la cabeza debe quedar **completa**, sin
    corte vertical, y el X/Y del docker debe coincidir con el “Position” de Krita.
@@ -158,22 +177,26 @@ entorno. Prueba, con Krita **reiniciado** para cargar 0.7.13:
    X/Y de A/B/C. Las líneas `draw` acaban en `rerender=aa=…,refresh=…`: si sale
    `refresh=0` la API no llegó a llamarse en esa build de Krita.
 
-El ZIP/patch 0.7.13 ya están generados y verificados (`APPLY_CHECK_OK`, 153 OK, 11 UI
-offscreen). Queda esta validación manual en Krita real.
+El ZIP/patch 0.7.15 ya están generados y verificados (`APPLY_CHECK_OK`, 160 OK, 16 UI
+offscreen, 6 de migración). Queda esta validación manual en Krita real; después, las
+acciones salientes.
 
 ## Comandos útiles
 
 ```bash
-cd /mnt/shared/krita-plugins/projects/loomis-head-guide/loomis_head
-python3 -m unittest test_generator test_asaro          # 153
+cd /tmp/opencode/loomis-release/loomis_head
+python3 -m unittest test_generator test_asaro          # 160 (83 + 77)
 python3 -m py_compile *.py
 
-# UI test fuera del proceso de test_generator (flatpak Krita; necesita /mnt/shared)
+# Tests offscreen en el flatpak de Krita (PyQt5): UI y migracion
 flatpak run --env=QT_QPA_PLATFORM=offscreen --env=QT_QPA_PLATFORMTHEME= \
-  --command=python3 --filesystem=home --filesystem=/mnt/shared \
-  org.kde.krita /mnt/shared/krita-plugins/projects/loomis-head-guide/loomis_head/test_ui_offscreen.py
+  --command=python3 --filesystem=home --filesystem=/tmp \
+  org.kde.krita /tmp/opencode/loomis-release/loomis_head/test_ui_offscreen.py       # 16
+flatpak run --env=QT_QPA_PLATFORM=offscreen --env=QT_QPA_PLATFORMTHEME= \
+  --command=python3 --filesystem=home --filesystem=/tmp \
+  org.kde.krita /tmp/opencode/loomis-release/loomis_head/test_migration_compat.py  # 6
 
-# Instalación local (si hace falta)
+# Instalación local (si hace falta; solo escribe en pykrita, no en loomis_head/)
 cp -r loomis_head/* ~/.var/app/org.kde.krita/data/krita/pykrita/loomis_head/
 ```
 

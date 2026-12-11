@@ -70,14 +70,15 @@ enums PyQt6 removed (`Qt.Horizontal` → `Qt.Orientation.Horizontal`, `QSizePoli
   (opacity 0.18–0.28, no directional light) and round-trips as `shadePlanes`; `show_planes`,
   `show_edges` and `detail` (0..2 → level) still change the SVG. `test_asaro.py` locks the
   mesh sizes, the mouth band, the ear concha, the closed mesh, the pivot, `shade_planes`
-  and the round-trip; the suite is 153 tests (76 generator + 77 Asaro), plus
-  `test_ui_offscreen.py` for the docker.
+  and the round-trip; the suite is 160 tests (83 generator + 77 Asaro), plus
+  `test_ui_offscreen.py` and `test_migration_compat.py` for the docker and the
+  0.7.13 → 0.7.15 state compatibility.
 - **License**: the code is **GPL-3.0-only**; the Asaro meshes are **CC BY 4.0**, not GPL —
   derivative of "Asaro-head" by **ivan4akir** (CC BY 4.0), design by **John Asaro**;
   "Simple Asaro Head" by **fabianoaraujo** (CC BY 4.0) reviewed and not used. Attribution
-  and modification notice travel with the mesh (`LICENSE-ASSETS.md`, `CREDITS.md`). 0.7.10
-  is a **local build**: no public ZIP or patch until it is validated in Krita; `release/`
-  keeps the 0.7.2 artifacts, the last public build (0.7.3 to 0.7.10 are local).
+  and modification notice travel with the mesh (`LICENSE-ASSETS.md`, `CREDITS.md`). 0.7.15
+  is the current release build; `release/` keeps the 0.7.13 artifacts (last public build)
+  and the 0.7.15 ZIP and patch.
 - The docker adds a **Model** combo and a `QStackedWidget`: page 0 is `FeaturePanel`, page 1
   is `AsaroPanel` (planes, edges, shade, neck, detail). For Asaro the Guides and Hair tabs are
   disabled and the Loomis-only Settings rows (side cut, face age, chin width) are hidden.

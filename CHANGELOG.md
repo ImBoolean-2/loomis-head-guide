@@ -564,81 +564,58 @@ validar en Krita.
   última build pública; 0.7.3 a 0.7.12 siguen siendo locales y 0.7.2 queda como histórico
   en `release/`.
 
-## 0.7.14 — 2026-12-11
-
-- **Layout compacto del docker (PR #1 de gusdeyw)**: la biblioteca (presets, Delay y
-  resets) se mueve a una sexta pestaña **Library**, el preview 3D baja de 240 a un rango
-  140–240 px y el mínimo del `.ui`/`preview.py` pasa de 160 a 140. Las cinco pestañas
-  anteriores conservan su índice; Library se añade al final. El merge conserva la autoría
-  de gusdeyw y el test QAM de main.
-- **`Aplicar al lienzo` fuera de las pestañas**: `saveButton` sale del grid de Library y
-  se coloca en el bloque fijo, a ancho completo bajo la fila de **Vista**, porque es la
-  acción que vuelca la cabeza al lienzo y no una operación de biblioteca. En Library
-  quedan los tres resets en un grid 2×2 (`resetButton`/`resetPositionButton` arriba,
-  `resetSettingsButton` ocupando las dos columnas abajo). Conexiones y comportamiento no
-  cambian.
-- **Mínimo honesto**: `DOCKER_MIN_WIDTH/HEIGHT` pasa a **320/340** y se documenta en el
-  código que el suelo real lo pone el layout del `.ui`: **361 × 373 px** medidos offscreen
-  con fuente de 9 pt (antes del cambio, 361 × 338 con el Apply dentro de Library). El
-  docker no baja de ahí sin recortar; no se promete 240×300.
-- **Tests nuevos** en `test_ui_offscreen.py` (mantiene el test QAM y el de 6 pestañas):
-  `test_apply_button_fuera_de_tabs` (no es descendiente de `tabs` y se ve a 361×400),
-  `test_compact_min_size` (`minimumSizeHint()` ≤ 380 × 420), `test_library_actions_accesibles`
-  (resets, Delay y presets en `library_page`, visibles y conectados) y
-  `test_tab_bar_scroll_at_min` (6 pestañas, scroll activo a 361 px y Library en el índice 5).
-  El stub de `DockWidget` aloja el `.ui` como hace Krita, para que la visibilidad medida sea
-  real. UI offscreen: **16 OK** en el flatpak. `test_generator` + `test_asaro` siguen en
-  **153 OK** y `python3 -m py_compile *.py` pasa.
-- **Rendimiento del cráneo (F2)**: `_circle_on_plane` fusiona la aritmética de `Vector3`
-  componente a componente, manteniendo el mismo orden IEEE. Salida **byte-idéntica**:
-  480/480 SVG de Loomis y 32/32 de Asaro (matriz de 5 rotaciones × samples 64/256/512 ×
-  2 tamaños × 16 flags). p95 en flatpak: rasgos+pelo 512 de **14.85 a 9.44 ms** (−36.5%)
-  y base 512 de **8.72 a 5.82 ms** (−33.3%). Nuevo
-  `loomis_head/bench_build_svg.py` reproducible; no entra en discovery.
-- **Pendiente del gate manual**: 0.7.14 **no se publica todavía**; falta validar en Krita
-  real que a 361 px la barra de pestañas hace scroll y que Library y Apply se ven y
-  responden. Después se generarán el ZIP y el patch (no incluidos en este commit).
-
 ## 0.7.15 — 2026-12-11
 
-Hotfix de la build de prueba 0.7.14 sobre `fase/1-pr1`. Dos fallos reportados por el
-operador en Krita real, tratados por separado porque tienen causas distintas.
+Build de release sobre la 0.7.13. Reúne el layout compacto del PR #1, la optimización del
+cráneo (F2) y los dos arreglos de la pestaña Mover. La 0.7.14 fue una build local
+intermedia y queda absorbida por esta entrada.
 
-- **Crash al mover el slider de rotación (`ValueError: math domain error`)**: al
-  descomponer la rotación del trackball, `angles_from_quaternion` genera un cuaternión de
-  roll `q_roll` cuyo `w` puede salir del rango `[-1, 1]` por error de coma flotante
-  (`w = ±(1 + ε)`). `Quaternion.get_angle_axis` solo normalizaba con `w > 1` y llamaba a
-  `math.acos(self.w)` sin saturar, así que `acos(-1.0000000000000002)` lanzaba
-  `ValueError` y tumbaba el slot del slider. Arreglo en `euclid.py`: se satura
-  `w = max(-1.0, min(1.0, self.w))` y se usa ese valor para `acos` y para
-  `sqrt(1 - w*w)`; el resto de la lógica (eje `(1, 0, 0)` cuando `s < 0.001`) no cambia.
-- **La cabeza desaparecía al mover desde la pestaña Mover**: mover/transformar la capa
-  entera cambia la transformación del **nodo**; la `transformation()` local de los shapes
-  no cambia, pero la `absoluteTransformation()` sí. El plugin solo capturaba el delta `D`
-  de las locales, así que `N` se perdía. Peor: al borrar y reimportar shapes,
-  `addShapesFromSvg` compensa el nodo en el local de los nuevos (`N⁻¹ ∘ B`), y el redraw
-  devolvía la cabeza a `A` (fuera del lienzo con X=1262, Y=-301). Arreglo en
-  `loomis_head_plugin.py`:
-  - Antes de borrar, se captura `N = absoluteTransformation ∘ transformation⁻¹` del shape
-    representativo (marcador `loomis-pivot` si está; si no, el primero legible; identidad
-    si no se puede leer).
-  - Tras `addShapesFromSvg` se normaliza cada shape nuevo con `N` por la izquierda
-    (`N ∘ local`) para que el local vuelva a la base `B` del importador, antes de
-    capturarla. Después se aplica `D` como siempre: local `D ∘ B`, absoluta `N ∘ D ∘ B`.
-  - `_total_transform()` pasa a ser `N ∘ D ∘ B`; `_visible_position` y
-    `_set_visible_position` lo usan, así que el X/Y del docker muestra y mueve a `B` (no a
-    `A`) y el Move de la capa ya no se pierde.
-  - `sync_manual_position` recaptura `N` en cada sondeo; no se persiste en `guides.json`
-    (Krita lo guarda en el `.kra` y se re-deriva al abrir/sincronizar).
-  - `pivot.log` añade `N=` en las líneas `draw`/`sync`. Con `N` y `D` identidad no se llama
-    a `setTransformation` (contrato 0.7.10). `reset_position` sigue reseteando `D` y la
-    traslación del nodo; si el nodo tuviera rotación/escala, el binding 5.3.5 no expone
-    getters para invertirlas y se documenta el límite.
-- **Tests**: 7 nuevos en `test_generator.py` (160 OK con `test_asaro`): clamp de
-  `get_angle_axis` con `w = ±1.0000000000000002` y `angles_from_quaternion` con
-  `(-7, -180, -180)` y variantes cerca de ±180; secuencia de draw con `N` para move,
-  rotate, scale, combinación con `D ≠ I` y `N` identidad (local vuelve a `B`, absoluta
-  `N ∘ D ∘ B`, X/Y estable). UI offscreen: **16 OK** sin cambios. `py_compile`: OK.
-- **No publicada**: 0.7.15 es build de prueba; falta el gate manual en Krita real (mover
-  desde la pestaña Mover, rotar el slider y redibujar en un lienzo a 300 ppp). Sin ZIP ni
-  patch hasta pasar el gate.
+- **Diseño y UI (PR #1 de gusdeyw):** el docker pasa a seis pestañas —Ajustes, Mover,
+  Guías, Rasgos, Pelo y **Library** al final, sin mover los índices existentes—; el preview
+  3D usa un rango **140–240 px** y crece si hay sitio.
+  - **`Aplicar al lienzo` fijo:** el botón sale de Library y queda a ancho completo en el
+    bloque fijo, bajo la fila **Vista**, visible sin abrir pestañas.
+  - **Library 2×2:** `resetButton` y `resetPositionButton` arriba; `resetSettingsButton`
+    ocupa las dos columnas de abajo. Conexiones y comportamiento no cambian.
+  - **Mínimo real:** `DOCKER_MIN_WIDTH/HEIGHT` pide 320/340, pero el suelo del `.ui` es
+    **361 × 373 px** medidos offscreen con fuente de 9 pt. No se promete 240×300. Las seis
+    pestañas piden 494 px: a 361 px la barra usa scroll y Library sigue accesible.
+  - **Rasgos:** la fila *Mostrar* se reparte en 2–3 líneas, se recorta a 361 px y cabe
+    entera a 520 px, sin recorte por la derecha.
+- **Rendimiento del cráneo (F2):** `_circle_on_plane` fusiona la aritmética de `Vector3`
+  componente a componente con el mismo orden IEEE. Salida **byte-idéntica**: 480/480 SVG de
+  Loomis y 32/32 de Asaro (5 rotaciones × samples 64/256/512 × 2 tamaños × 16 flags). p95 en
+  Flatpak: rasgos+pelo 512 de **14.85 a 9.44 ms** (−36.5%) y base 512 de **8.72 a 5.82 ms**
+  (−33.3%). `loomis_head/bench_build_svg.py` queda como bench reproducible, fuera de
+  discovery.
+- **Fix — crash del cuaternión:** `Quaternion.get_angle_axis` satura `w` a `[-1, 1]` antes
+  de `acos`/`sqrt`; un `w = ±(1 + ε)` lanzaba `ValueError: math domain error` al mover el
+  slider de rotación cerca de ±180.
+- **Fix — composición `N∘D∘B`:** el redraw captura la transformación del nodo `N`
+  (`absoluteTransformation ∘ transformation⁻¹`), normaliza los shapes nuevos y aplica
+  `N ∘ D ∘ B`; el X/Y visible usa el total. Mover/Transformar la capa ya no devuelve la
+  cabeza a la posición anterior ni la saca del lienzo. `N` no se persiste: vive en el
+  `.kra` y se re-deriva al abrir.
+- **Tests de regresión:** `w = ±1.0000000000000002`, rotaciones cerca de ±180 y secuencias
+  de draw con nodo (move, rotación, escala, combinación, `D ≠ I` previo y `N` identidad).
+- **Compatibilidad:** sin claves nuevas ni cambios de esquema en `guides.json`,
+  `settings.json`, `presets.json` ni en el JSON de cabeza. `transformIsDelta`,
+  `layerTransform`, `base_transform`, `models`, presets, idioma y Delay se leen igual.
+  `loomis_head/test_migration_compat.py` siembra un estado 0.7.13, construye el docker
+  0.7.15 y comprueba carga sin excepción, sin reset y sin reescritura al arrancar (**6
+  OK**). Actualizar desde 0.7.13 conserva presets, cabezas, ajustes y posiciones.
+- **Verificación:** `python3 -m unittest test_generator test_asaro` → **160 OK** (83
+  generador + 77 Asaro); UI offscreen en el Flatpak → **16 OK**; migración → **6 OK**;
+  `python3 -m py_compile *.py` → OK.
+- **Paquete:** `release/loomis-head-guide-0.7.15.zip` (solo `loomis_head/` y
+  `loomis_head.desktop`, sin `.bak`/`__pycache__`/`.pyc` ni estado de usuario) y
+  `release/loomis-head-guide-0.7.15.patch` acumulado desde `b8a762d`, sin `release/` ni
+  `docs/media/`. Patch comprobado con `git apply --check -p1` sobre un export limpio y
+  **160 OK** tras aplicarlo.
+- **Créditos:** gusdeyw por el PR #1 (layout compacto y recomendaciones/fixes de UI);
+  lm0ss y Nedeljko Umjetnik como base; revisión y crítica del equipo de desarrollo.
+- **Decisiones:** mantener `Aplicar al lienzo` siempre visible; no prometer 240×300;
+  priorizar la compatibilidad del estado; no romper el flujo de artistas en pantalla
+  única.
+- **Pendiente:** comprobación manual final en Krita real (mover/rotar/escalar con la
+  pestaña Mover y el slider en ±180, redibujar a 300 ppp) antes de publicar el ZIP.

@@ -130,10 +130,10 @@ que mirar antes de tocar el código.
 
 ## Compatibilidad
 
-Probado en Krita 5.3.4.1 (Flatpak, PyQt5). Krita 6 / PyQt6 pasa por el shim
-`qt_compat.py`, pero **no se ha probado**. La build se verifica con 153 tests de
-generador y malla, 9 tests de UI offscreen y la QA de compatibilidad con Grimorio de
-Color 0.7.0.
+Probado en Krita 5.3.5 (Flatpak, PyQt5). Krita 6 / PyQt6 pasa por el shim
+`qt_compat.py`, pero **no se ha probado**. La build se verifica con 160 tests de
+generador y malla, 16 tests de UI offscreen, 6 de migración 0.7.13 → 0.7.15 y la QA de
+compatibilidad con Grimorio de Color 0.7.0.
 
 ## Créditos
 

@@ -32,6 +32,12 @@
     integration.
   - Tests, CI, SPDX headers and contribution templates.
 
+## Contributors
+
+- **gusdeyw** — PR #1: compact docker layout (six tabs with Library last, 140–240 px
+  preview) and UI recommendations and fixes. Integrated in 0.7.15 with adjustments on top
+  (fixed Apply button, real 361 × 373 px minimum).
+
 ## Asaro head mesh
 
 The **Asaro** model is not written from scratch: it is a derivative of a Sketchfab model
