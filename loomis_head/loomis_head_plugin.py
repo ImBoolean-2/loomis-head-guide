@@ -76,10 +76,12 @@ REDRAW_INTERVAL_MS = 500
 DELAY_MIN_MS = 50
 DELAY_MAX_MS = 5000
 DELAY_STEP_MS = 50
-# Compact layout: smallest docker size and the 3D preview's height range, so
-# the panel fits on small screens next to other dockers.
-DOCKER_MIN_WIDTH = 240
-DOCKER_MIN_HEIGHT = 300
+# Compact layout: requested smallest docker size and the 3D preview's height
+# range, so the panel fits on small screens next to other dockers. The real
+# floor is the .ui layout: it asks for ~361 x ~373 px with a 9 pt font, so
+# below that the content gets clipped whatever setMinimumSize requests.
+DOCKER_MIN_WIDTH = 320
+DOCKER_MIN_HEIGHT = 340
 PREVIEW_MIN_HEIGHT = 140
 PREVIEW_MAX_HEIGHT = 240
 # Debounce de settings.json: el Input Delay solo se escribe al dejar de moverse.
@@ -1446,6 +1448,10 @@ class LoomisProportionsDocker(DockWidget):
         view_row.addWidget(self.ui.viewCombo, 1)
         fixed_layout.addLayout(view_row)
 
+        # "Aplicar al lienzo" stays visible outside the tabs: it is the action
+        # that commits the head to the canvas, not a library operation.
+        fixed_layout.addWidget(self.ui.saveButton)
+
         self.delayLabel = QLabel(t("delay.label"))
         self.delaySpin = QSpinBox()
         self.delaySpin.setRange(DELAY_MIN_MS, DELAY_MAX_MS)
@@ -1472,8 +1478,7 @@ class LoomisProportionsDocker(DockWidget):
         actions_row = QGridLayout()
         actions_row.addWidget(self.ui.resetButton, 0, 0)
         actions_row.addWidget(self.ui.resetPositionButton, 0, 1)
-        actions_row.addWidget(self.ui.resetSettingsButton, 1, 0)
-        actions_row.addWidget(self.ui.saveButton, 1, 1)
+        actions_row.addWidget(self.ui.resetSettingsButton, 1, 0, 1, 2)
         library_layout.addLayout(actions_row)
 
         delay_row = QHBoxLayout()
