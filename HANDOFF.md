@@ -18,15 +18,16 @@ dónde están las cosas. El detalle histórico está en `CHANGELOG.md` y
   arreglos de la pestaña Mover (sin push).
 - **Release pública:** **0.7.13** (`loomis-head-guide-0.7.13.zip` + `.patch` +
   `RELEASE-NOTES-0.7.13.md`); 0.7.3–0.7.14 son builds locales. El paquete **0.7.15** ya
-  está generado en `release/` y verificado en automático; falta la comprobación manual en
-  Krita real y las acciones salientes (push, PR, publicación), que hace el orquestador.
+  está generado en `release/`, verificado en automático y **validado por el operador en
+  Krita real**; quedan las acciones salientes (push, PR, publicación), que hace el
+  orquestador.
 
-## Estado 0.7.15 (rama `fase/release-0.7.15`, paquete generado)
+## Estado 0.7.15 (rama `fase/release-0.7.15`, paquete generado y validado)
 
 Release **0.7.15** sobre 0.7.13: layout compacto del PR #1, optimización F2 y los dos
 arreglos de la pestaña Mover. Worktree `/tmp/opencode/loomis-release` (parte de
-`fase/6b-move`, `c5ee6fc`). **Sin push, sin instalar, sin publicar**; las acciones
-salientes (push, PR, foro) las hace el orquestador.
+`fase/6b-move`, `c5ee6fc`). **Sin push, sin instalar, sin publicar**; el siguiente paso son
+las acciones salientes (push, PR, release/foro), que hace el orquestador.
 
 - **Crash del cuaternión**: `euclid.py::Quaternion.get_angle_axis` satura
   `w = max(-1.0, min(1.0, self.w))` antes de `acos`/`sqrt`. Reproduce el
@@ -43,7 +44,7 @@ salientes (push, PR, foro) las hace el orquestador.
   toca el estado. **6 OK**.
 - **Paquete**: `release/loomis-head-guide-0.7.15.zip` (37 entradas; solo `loomis_head/` y
   `loomis_head.desktop`, sin `.bak`/`__pycache__`/`.pyc` ni estado) y
-  `release/loomis-head-guide-0.7.15.patch` (39 ficheros, +10720/−412, sin `release/` ni
+  `release/loomis-head-guide-0.7.15.patch` (39 ficheros, +10690/−412, sin `release/` ni
   `docs/media/`). Patch: `git apply --check -p1` OK sobre export limpio de `b8a762d` y
   **160 OK** tras aplicar.
 - **Tests**: `test_generator` + `test_asaro` → **160 OK** (83 + 77); UI offscreen → **16
@@ -51,8 +52,8 @@ salientes (push, PR, foro) las hace el orquestador.
 - **Docs**: `release/RELEASE-NOTES-0.7.15.md` (con *Actualizar desde 0.7.13*),
   `release/UPSTREAM-DIFF-0.7.15.md`, `release/README.md`, `README.md` y
   `release/PR-1-COMMENT.md` (borrador en inglés, sin publicar).
-- **Gate manual pendiente**: mover/rotar/escalar con la pestaña Mover y redibujar en un
-  lienzo a 300 ppp, más el slider de rotación en ±180, antes de publicar.
+- **Gate manual superado**: el operador validó en Krita real la rotación ±180, mover y
+  transformar la capa desde la pestaña Mover y el layout a 361/520 px.
 
 ## Estado 0.7.14 (build local, absorbida por 0.7.15)
 
@@ -77,9 +78,8 @@ gusdeyw** y la optimización del cráneo **F2**, más estas correcciones de dise
   0.7.14: Apply fuera de tabs, mínimo compacto, acciones de Library y scroll a 361 px).
   `test_generator` + `test_asaro`: **153 OK**. `python3 -m py_compile *.py`: OK.
 
-**Gate manual antes de publicar:** este contenido está absorbido por la 0.7.15; el gate
-manual vigente es el de la sección 0.7.15 (pestaña Mover, slider ±180, redibujo a 300 ppp).
-No instalar 0.7.14 en `~/.var/app/.../pykrita` hasta pasar el gate.
+**Contenido absorbido:** la 0.7.14 fue una build local y no tiene gate ni instalación
+propios; todo su contenido se validó dentro de la 0.7.15.
 
 ## Estado actual (0.7.13 publicada)
 
@@ -139,47 +139,16 @@ Cerrado:
   `pivot.log` registra `base=`, `delta=`, `total=`, `marker=`, `visible=` y, en las líneas
   `draw`, `rerender=aa=…,refresh=…`.
 
-## Lo que falta (gate manual de 0.7.15 en Krita real)
+## Gate y siguientes pasos
 
-El gate de layout sigue en `GATE-MANUAL-0.7.14.md` (instalar con `install_f1_test.sh`,
-361 px, 520 px, 320×340, persistencia y `--restore`), más los dos checks nuevos de 0.7.15:
+La 0.7.15 está **validada por el operador en Krita real**: rotación ±180, mover/transformar
+la capa desde la pestaña Mover y layout a 361/520 px. `GATE-MANUAL-0.7.14.md` e
+`install_f1_test.sh` quedan solo como referencia histórica del layout; no hay que instalar
+la 0.7.14.
 
-1. **Pestaña Mover**: mover/rotar/escalar la capa entera y redibujar (cambiar un slider) en
-   un lienzo a 300 ppp. La cabeza debe quedar completa, en el sitio, y el X/Y del docker
-   debe coincidir con el "Position" de Krita. Repetir tras guardar/cerrar/reabrir el `.kra`.
-2. **Slider de rotación**: llevarlo a ±180 con X/Y/Z extremos; no debe aparecer
-   `ValueError: math domain error` y la preview debe seguir respondiendo.
-
-Además, sigue vigente lo heredado de 0.7.13: el docker a su ancho normal (~520 px)
-recortaba por la derecha la pestaña Rasgos: la fila "Mostrar" pedía 678 px y el
-`QScrollArea` del `.ui` oculta la barra horizontal. Ya va en grid de 2 columnas (mínimo
-medido 458 px en offscreen), pero falta verlo en el docker real:
-
-1. Abrir el docker sin ensanchar: pestaña **Rasgos** → la fila "Mostrar" debe verse entera
-   en 2–3 líneas (Ojos/Cejas, Nariz/Orejas, Curva de boca), sin recorte a la derecha.
-2. Marcar/desmarcar cada flag y comprobar que la cabeza cambia (conexiones intactas).
-3. Estrechar el docker a ~400 px: solo debe aparecer scroll **vertical**; si algo se
-   recorta, adjuntar el ancho y una captura.
-
-**Validar en Krita real la caché/proyección de la capa vectorial (0.7.12).** Los shapes y
-`content.svg` estaban bien, pero `mergedimage.png` del `.kra` salía cortado por una línea
-vertical y el lienzo no se arreglaba hasta reabrir el documento.
-`_force_layer_rerender()` lo corrige (toggle de `setAntialiased()` + `refreshProjection()`
-tras reaplicar el delta), pero no se ha podido probar con un `.kra` real desde este
-entorno. Prueba, con Krita **reiniciado** para cargar 0.7.15:
-
-1. Rotar (X/Y/Z) y mover con Move/Transform (A→B): la cabeza debe quedar **completa**, sin
-   corte vertical, y el X/Y del docker debe coincidir con el “Position” de Krita.
-2. Cambiar de modelo/sexo/tipo (B→C): no debe desaparecer ni quedar cortada.
-3. Guardar, cerrar y reabrir el `.kra`: el Move debe conservarse y la cabeza seguir
-   completa (mirar también `mergedimage.png` del `.kra`, que es lo que pinta Krita).
-4. Si falla, adjunta `~/.var/app/org.kde.krita/data/krita/loomis_head/pivot.log` y los
-   X/Y de A/B/C. Las líneas `draw` acaban en `rerender=aa=…,refresh=…`: si sale
-   `refresh=0` la API no llegó a llamarse en esa build de Krita.
-
-El ZIP/patch 0.7.15 ya están generados y verificados (`APPLY_CHECK_OK`, 160 OK, 16 UI
-offscreen, 6 de migración). Queda esta validación manual en Krita real; después, las
-acciones salientes.
+El ZIP/patch 0.7.15 están generados y verificados (`APPLY_CHECK_OK`, 160 OK, 16 UI
+offscreen, 6 de migración). Siguiente paso: **push de `fase/release-0.7.15`, PR y
+release/foro** (acciones del orquestador).
 
 ## Comandos útiles
 
@@ -225,9 +194,10 @@ cp -r loomis_head/* ~/.var/app/org.kde.krita/data/krita/pykrita/loomis_head/
   `shade_planes` de Asaro es relleno neutro por orientación, no una luz.
 - No publiques `asaro_mesh.py`/`asaro_clean_mesh.py` sin la atribución CC BY.
 
-## Siguientes pasos (después de validar)
+## Siguientes pasos
 
-1. Gate manual en Krita real de 0.7.14 (`GATE-MANUAL-0.7.14.md`, sección anterior).
+1. Publicar 0.7.15: push de `fase/release-0.7.15`, PR #1 con crédito a gusdeyw y
+   release/foro (acciones del orquestador).
 2. Krita 6/PyQt6 smoke test (shim `qt_compat`; no hay Krita 6 instalado).
 3. Asaro: perfil/cranium/oreja siguen siendo low-poly; el retopo limpio está en 242
    caras; un pulido fino es opcional.

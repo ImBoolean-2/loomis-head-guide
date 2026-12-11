@@ -10,8 +10,8 @@ guardado.
 - **Requisitos:** Krita 5.3 o superior (medido en 5.3.5, Flatpak, PyQt5). Krita 6 / PyQt6
   está soportado por el *shim* `qt_compat.py`, pero no se ha probado en un Krita 6 real.
 - **Licencia:** GPL-3.0-only. La malla Asaro es un derivado **CC BY 4.0** (ver *Créditos*).
-- **Estado:** verificación automática completa; queda la comprobación manual final en
-  Krita real antes de publicar el ZIP.
+- **Estado:** verificación automática completa y validado por el operador en Krita real
+  (rotación ±180, pestaña Mover y layout 361/520).
 
 ---
 

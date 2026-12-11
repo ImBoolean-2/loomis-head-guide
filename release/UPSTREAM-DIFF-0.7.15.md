@@ -8,7 +8,7 @@ imboolean fork on top of **Nedeljko Umjetnik's Loomis Method Head Guide 0.5.0**.
 - Base commit: `b8a762d` — *Loomis Head Guide 0.5.0: independent fork with multi-head
   state, 3D preview and i18n*.
 - Generated with `git diff b8a762d`, with the exclusions listed at the end.
-- Size: **39 files, +10720 / −412** lines (665,535 bytes of patch text).
+- Size: **39 files, +10690 / −412** lines (663,182 bytes of patch text).
 - The patch is cumulative: 0.5.1, 0.6.0, 0.6.1, 0.7.0–0.7.13 and 0.7.14–0.7.15 in one
   step. Apply it on a clean 0.5.0 tree, not on an already-patched one.
 - Checked with `git apply --check -p1` on a fresh `b8a762d` export (`APPLY_CHECK_OK`);

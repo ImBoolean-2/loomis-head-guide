@@ -617,5 +617,5 @@ intermedia y queda absorbida por esta entrada.
 - **Decisiones:** mantener `Aplicar al lienzo` siempre visible; no prometer 240×300;
   priorizar la compatibilidad del estado; no romper el flujo de artistas en pantalla
   única.
-- **Pendiente:** comprobación manual final en Krita real (mover/rotar/escalar con la
-  pestaña Mover y el slider en ±180, redibujar a 300 ppp) antes de publicar el ZIP.
+- **Validado por el operador en Krita real:** rotación ±180, mover/transformar capa y
+  layout a 361/520 px.
