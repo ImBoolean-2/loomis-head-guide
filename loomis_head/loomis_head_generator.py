@@ -505,10 +505,25 @@ class LoomisHead3D:
         u, v = self._basis_from_nnormal(normal)
         cx, cy, cz = center
         pts: Poly3 = []
-        for t in linspace(0.0, 2.0 * math.pi, samples, endpoint=False):
-            c, s = math.cos(t), math.sin(t)
-            p = Vector3(cx, cy, cz) + u * (c * radius) + v * (s * radius)
-            pts.append(p)
+        if samples <= 0:
+            return pts
+        # Misma aritmetica que "Vector3(cx,cy,cz) + u*(c*radius) + v*(s*radius)"
+        # fusionada componente a componente, conservando el orden IEEE y por
+        # tanto el resultado byte a byte. Evita 5 objetos Vector3 por punto.
+        ux, uy, uz = u.x, u.y, u.z
+        vx, vy, vz = v.x, v.y, v.z
+        step = (2.0 * math.pi - 0.0) / samples
+        for i in range(samples):
+            t = 0.0 + i * step
+            c = math.cos(t) * radius
+            s = math.sin(t) * radius
+            pts.append(
+                Vector3(
+                    cx + ux * c + vx * s,
+                    cy + uy * c + vy * s,
+                    cz + uz * c + vz * s,
+                )
+            )
         return pts
 
     def _to_camera(self, pts: Sequence[Vector3]) -> Poly3:
