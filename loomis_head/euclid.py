@@ -1451,8 +1451,13 @@ class Quaternion(Slotted):
     def get_angle_axis(self):
         if self.w > 1:
             self = self.normalized()
-        angle = 2 * math.acos(self.w)
-        s = math.sqrt(1 - self.w**2)
+        # El error de coma flotante deja w=±(1+ε) con frecuencia (q_roll al
+        # descomponer una rotacion). acos/sqrt solo admiten [-1, 1]: se satura
+        # el valor para que la rotacion pura devuelva angulo finito y el eje
+        # de respaldo en vez de lanzar ValueError.
+        w = max(-1.0, min(1.0, self.w))
+        angle = 2 * math.acos(w)
+        s = math.sqrt(1 - w**2)
         if s < 0.001:
             return angle, Vector3(1, 0, 0)
         else:
