@@ -40,7 +40,9 @@ source_version() {
 }
 
 latest_backup() {
-    ls -dt "$PYKRITA"/loomis_head.bak-* 2>/dev/null | head -n 1 || true
+    # El nombre lleva <version>-<YYYYmmdd-HHMMSS>; ordenar por nombre evita que
+    # `cp -a` (que conserva mtime) haga elegir un backup viejo.
+    ls -d "$PYKRITA"/loomis_head.bak-* 2>/dev/null | sort -r | head -n 1 || true
 }
 
 do_restore() {

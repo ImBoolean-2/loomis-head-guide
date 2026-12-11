@@ -30,13 +30,18 @@ el contenido se comprime/recorta.
       arriba; Reset Settings a lo ancho abajo), Delay y presets funcionan y se ven.
 - [ ] Los tres resets responden: rotación vuelve a 0, posición se recentra,
       ajustes vuelven a sus valores por defecto.
-- [ ] Cambiar de pestaña y volver: no hay recorte horizontal en Settings/Move/
-      Guides/Features/Hair (el scroll horizontal está desactivado a propósito).
+- [ ] Cambiar de pestaña y volver: Settings/Move/Guides/Hair no se recortan. En
+      **Rasgos** el contenido mide ~458–470 px y el viewport ~347 px con el scroll
+      horizontal desactivado, así que **se recorta por la derecha**: documentar el
+      ancho y qué queda cortado. Es una **limitación conocida** que abordará F5, no
+      un OK.
 
 ## A ~520 px de ancho
 
 - [ ] Las 6 pestañas **caben sin scroll** (la barra pide 494 px < 520).
-- [ ] El preview 3D llega a **240 px** de alto y no se recorta.
+- [ ] **Rasgos cabe sin recorte** a 520 px (contenido ~458–470 px < 520).
+- [ ] El preview 3D usa **140–240 px según la altura**; a **520 × 720 se queda en
+      140 px** (los 240 px exigen ~1448 px de alto), sin recorte.
 - [ ] Ninguna fila queda cortada por la derecha (Rasgos incluido).
 
 ## A 320 × 340 forzado

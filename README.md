@@ -29,10 +29,9 @@ The improvements in this fork are by **imboolean** (see [CREDITS.md](CREDITS.md)
 
 - **Tabbed docker**: the head, 3D preview, view selector and **Aplicar al lienzo** stay
   fixed; Settings, Move, Guides, Features, Hair and Library live in scrollable tabs.
-- **Compact docker (0.7.14)**: six tabs fit at the docker's real minimum of about
-  **361 × 373 px** (offscreen, 9 pt font); narrower than the tab bar's 494 px, the tab strip
-  uses scroll buttons, so Library stays reachable. `setMinimumSize` asks for 320 × 340; the
-  `.ui` layout is the actual floor.
+- **Compact docker (0.7.14)**: at ~361 px the tab strip scrolls; at 520 px the six tabs
+  fit (494 px). The `.ui` layout's own floor is about **361 × 373 px** (offscreen, 9 pt
+  font), and `setMinimumSize` asks for 320 × 340.
 - **Two head models**: a **Model** combo switches between the **Loomis** construction and a
   low-poly **Asaro** planar bust (face contours with planes, edges, detail level and a
   neck). Each model keeps its own state, so switching back and forth does not lose features

@@ -184,6 +184,12 @@ class DockerOffscreenTests(unittest.TestCase):
         """El suelo real del docker es el del .ui, no el numero pedido a mano."""
         docker = self.docker
         hint = docker.minimumSizeHint()
+        self.assertGreater(
+            hint.width(), 300, f"minimumSizeHint devuelve {hint.width()} px de ancho"
+        )
+        self.assertGreater(
+            hint.height(), 300, f"minimumSizeHint devuelve {hint.height()} px de alto"
+        )
         self.assertLessEqual(
             hint.width(), 380, f"el docker pide {hint.width()} px de ancho minimo"
         )
