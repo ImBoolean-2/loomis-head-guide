@@ -49,6 +49,15 @@ del `.ui`: **361 × 373 px** medidos offscreen con fuente de 9 pt (antes del cam
 layout el contenido se recorta. Las seis pestañas piden **494 px**, así que a 361 px la
 barra de pestañas usa **scroll** y Library sigue siendo alcanzable.
 
+### 1.4 Rendimiento del cráneo (F2)
+
+`_circle_on_plane` fusiona la aritmética de `Vector3` componente a componente, con el
+mismo orden IEEE y sin cambiar la geometría. La salida es **byte-idéntica**: **480/480**
+SVG de Loomis y **32/32** de Asaro (matriz de 5 rotaciones × samples 64/256/512 × 2
+tamaños × 16 flags). p95 en el flatpak: rasgos+pelo 512 de **14.85 a 9.44 ms** (−36.5%)
+y base 512 de **8.72 a 5.82 ms** (−33.3%). Se añade `loomis_head/bench_build_svg.py`
+como bench reproducible; no entra en discovery.
+
 ## 2. Tests
 
 - **UI offscreen:** `test_ui_offscreen.py` → **16 OK** en el flatpak de Krita (12 previos
@@ -65,6 +74,9 @@ barra de pestañas usa **scroll** y Library sigue siendo alcanzable.
     medida sea real.
 - **Unitarios:** `python3 -m unittest test_generator test_asaro` → **153 OK**
   (76 generador + 77 Asaro). `python3 -m py_compile *.py` → OK.
+- **Bench del cráneo:** `python3 loomis_head/bench_build_svg.py --n 20 --runs 1` imprime
+  la tabla de p50/p95 (rasgos+pelo 512, base 512, samples 64 y Asaro detail 2) sin error;
+  no forma parte del discovery de `unittest`.
 
 ## 3. Pendiente antes de publicar
 

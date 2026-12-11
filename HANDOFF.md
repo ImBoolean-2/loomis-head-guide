@@ -24,7 +24,7 @@ dónde están las cosas. El detalle histórico está en `CHANGELOG.md` y
 
 Plugin Krita 5.3.5 + PyQt5, con shim PyQt6. 6 pestañas: Ajustes, Mover, Guías, Rasgos,
 Pelo y **Library** (al final). 0.7.14 = 0.7.13 + el layout compacto del **PR #1 de
-gusdeyw**, más estas correcciones de diseño:
+gusdeyw** y la optimización del cráneo **F2**, más estas correcciones de diseño:
 
 - **`Aplicar al lienzo` fijo**: `saveButton` sale del grid de Library y va a ancho completo
   en el bloque fijo, bajo la fila **Vista**; la acción queda visible sin abrir pestañas.
@@ -34,11 +34,17 @@ gusdeyw**, más estas correcciones de diseño:
   layout del `.ui`: **361 × 373 px** medidos offscreen con fuente de 9 pt. No se promete
   240×300. Las 6 pestañas piden 494 px, así que por debajo de ~494 la barra usa scroll y
   Library sigue siendo alcanzable.
+- **Rendimiento del cráneo (F2, integrada y verificada)**: `_circle_on_plane` fusiona la
+  aritmética de `Vector3` con el mismo orden IEEE. 480/480 SVG Loomis y 32/32 Asaro
+  byte-idénticos; p95 flatpak rasgos+pelo 512 de 14.85 a 9.44 ms (−36.5%) y base 512 de
+  8.72 a 5.82 ms (−33.3%). `loomis_head/bench_build_svg.py` reproducible (fuera de
+  discovery).
 - **Tests:** `test_ui_offscreen.py` pasa **16 OK** en el flatpak (12 previos + 4 de
   0.7.14: Apply fuera de tabs, mínimo compacto, acciones de Library y scroll a 361 px).
   `test_generator` + `test_asaro`: **153 OK**. `python3 -m py_compile *.py`: OK.
 
-**Gate manual antes de publicar:** abrir el docker en Krita real, estrecharlo a ~361 px y
+**Gate manual antes de publicar:** F2 ya está integrada y verificada (tests y bench); solo
+falta el gate manual. Abrir el docker en Krita real, estrecharlo a ~361 px y
 comprobar que la barra de pestañas hace scroll, que **Library** es la última y accesible,
 que **Aplicar al lienzo** se ve sin abrir pestañas y que los tres resets siguen
 respondiendo. Solo después: generar ZIP/patch 0.7.14 y actualizar `release/`.
@@ -102,9 +108,11 @@ Cerrado:
   `pivot.log` registra `base=`, `delta=`, `total=`, `marker=`, `visible=` y, en las líneas
   `draw`, `rerender=aa=…,refresh=…`.
 
-## Lo que falta (validación manual de 0.7.13 en Krita real)
+## Lo que falta (gate manual de 0.7.14 en Krita real)
 
-**Validar en Krita real el 0.7.13 (UI).** El docker a su ancho normal (~520 px) recortaba
+El gate completo está en `GATE-MANUAL-0.7.14.md` (instalar con `install_f1_test.sh`,
+361 px, 520 px, 320×340, persistencia y `--restore`). Además, sigue vigente lo heredado
+de 0.7.13: el docker a su ancho normal (~520 px) recortaba
 por la derecha la pestaña Rasgos: la fila "Mostrar" pedía 678 px y el `QScrollArea` del
 `.ui` oculta la barra horizontal. Ya va en grid de 2 columnas (mínimo medido 458 px en
 offscreen), pero falta verlo en el docker real:
@@ -177,7 +185,7 @@ cp -r loomis_head/* ~/.var/app/org.kde.krita/data/krita/pykrita/loomis_head/
 
 ## Siguientes pasos (después de validar)
 
-1. Validación manual en Krita real de 0.7.13 (sección anterior).
+1. Gate manual en Krita real de 0.7.14 (`GATE-MANUAL-0.7.14.md`, sección anterior).
 2. Krita 6/PyQt6 smoke test (shim `qt_compat`; no hay Krita 6 instalado).
 3. Asaro: perfil/cranium/oreja siguen siendo low-poly; el retopo limpio está en 242
    caras; un pulido fino es opcional.

@@ -589,6 +589,12 @@ validar en Krita.
   El stub de `DockWidget` aloja el `.ui` como hace Krita, para que la visibilidad medida sea
   real. UI offscreen: **16 OK** en el flatpak. `test_generator` + `test_asaro` siguen en
   **153 OK** y `python3 -m py_compile *.py` pasa.
+- **Rendimiento del cráneo (F2)**: `_circle_on_plane` fusiona la aritmética de `Vector3`
+  componente a componente, manteniendo el mismo orden IEEE. Salida **byte-idéntica**:
+  480/480 SVG de Loomis y 32/32 de Asaro (matriz de 5 rotaciones × samples 64/256/512 ×
+  2 tamaños × 16 flags). p95 en flatpak: rasgos+pelo 512 de **14.85 a 9.44 ms** (−36.5%)
+  y base 512 de **8.72 a 5.82 ms** (−33.3%). Nuevo
+  `loomis_head/bench_build_svg.py` reproducible; no entra en discovery.
 - **Pendiente del gate manual**: 0.7.14 **no se publica todavía**; falta validar en Krita
   real que a 361 px la barra de pestañas hace scroll y que Library y Apply se ven y
   responden. Después se generarán el ZIP y el patch (no incluidos en este commit).
