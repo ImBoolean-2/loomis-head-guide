@@ -466,6 +466,10 @@ class LoomisProportionsDocker(DockWidget):
         # Base del SVG de la capa activa (p. ej. 0.24), capturada de los shapes
         # nuevos en cada dibujo. None = capa sin dibujar en esta sesion.
         self._base_transform = None
+        # Transformacion del NODO de la capa (Move/Transform de la capa
+        # entera). No se persiste: Krita la guarda en el .kra y se re-deriva
+        # de ``absoluteTransformation()`` al dibujar/sincronizar.
+        self._node_transform = IDENTITY_TRANSFORM
         # True si ``_manual_transform`` viene de guides.json pero la capa
         # todavia esta a identidad (documento recien abierto): el sondeo no
         # debe pisarlo con identidad antes del primer draw, que lo reaplica.
@@ -715,8 +719,10 @@ class LoomisProportionsDocker(DockWidget):
         self._save_doc_state()
 
     def _load_guides(self, doc, saved: dict) -> None:
-        # La base es por capa y se vuelve a capturar en el primer dibujo.
+        # La base es por capa y se vuelve a capturar en el primer dibujo. N se
+        # re-deriva de los shapes del .kra en el primer sondeo/dibujo.
         self._base_transform = None
+        self._node_transform = IDENTITY_TRANSFORM
         layers = self._find_guide_layers(doc)
         states = {}
         centers = {}
@@ -870,6 +876,7 @@ class LoomisProportionsDocker(DockWidget):
         model.set_position_y(doc.height() / 2.0)
         self._manual_transform = IDENTITY_TRANSFORM
         self._base_transform = None
+        self._node_transform = IDENTITY_TRANSFORM
         self.guides.append(Guide(model, layer, name))
         self._set_active_guide(len(self.guides) - 1)
         self._save_doc_state()
@@ -904,6 +911,10 @@ class LoomisProportionsDocker(DockWidget):
         self._pivot_shape = guide.pivot_shape
         self._base_transform = guide.base_transform
         self._manual_transform = _normalize_transform(guide.manual_transform)
+        # N no se persiste: se re-deriva del nodo actual de ESTA capa (Move /
+        # Transform de la capa entera) para que el X/Y no salte al cambiar de
+        # guia y el primer draw lo conserve.
+        self._node_transform = self._capture_node_transform(guide.layer)
         if self._base_transform is None:
             # Documento recien abierto: la base aun no se capturo, pero los
             # shapes guardados ya la traen. Se deduce de su escala para que el
@@ -1078,6 +1089,7 @@ class LoomisProportionsDocker(DockWidget):
             self._last_layer_position = None
             self._manual_transform = IDENTITY_TRANSFORM
             self._base_transform = None
+            self._node_transform = IDENTITY_TRANSFORM
             self.trackball.set_model(self.loomis_head)
             self.trackball.set_quaternion(self.loomis_head.q)
             self._sync_euler_from_model()
@@ -1907,6 +1919,80 @@ class LoomisProportionsDocker(DockWidget):
             return self._base_transform
         return base
 
+    def _capture_node_transform(self, layer=None, shapes=None):
+        """Transformacion del NODO de capa ``N = absoluta ∘ local⁻¹``.
+
+        Mover/Transformar la capa no toca ``Shape.transformation()`` (local):
+        el desplazamiento/rotacion/escala vive en el nodo y solo aparece en
+        ``absoluteTransformation()``, que ya la incluye. Para reaplicar el Move
+        de la pestana Mover sin perderlo al redibujar hay que capturar N aparte:
+        ``N = absoluta ∘ local⁻¹``. Con un shape representativo (el marcador
+        del pivote si esta, si no el primero legible) basta: todos comparten el
+        nodo. Si no se puede leer o es la identidad, se devuelve identidad.
+        """
+        if shapes is None:
+            layer = layer if layer is not None else self.loomis_layer
+            if layer is None:
+                return IDENTITY_TRANSFORM
+            try:
+                shapes = list(layer.shapes())
+            except (AttributeError, RuntimeError, TypeError):
+                return IDENTITY_TRANSFORM
+        ordered = []
+        pivot = getattr(self, "_pivot_shape", None)
+        if pivot is not None and pivot in shapes:
+            ordered.append(pivot)
+        found = _find_pivot_shape(layer) if layer is not None else None
+        if found is not None:
+            ordered.append(found)
+        ordered.extend(shapes)
+        for shape in ordered:
+            try:
+                local = _transform_values(shape.transformation())
+                absolute = _transform_values(shape.absoluteTransformation())
+            except (AttributeError, RuntimeError, TypeError):
+                continue
+            if local is None or absolute is None:
+                continue
+            inverse = _invert_transform(local)
+            if inverse is None:
+                continue
+            node = _compose_transforms(absolute, inverse)
+            if not all(math.isfinite(value) for value in node):
+                continue
+            return IDENTITY_TRANSFORM if _is_identity_transform(node) else node
+        return IDENTITY_TRANSFORM
+
+    def _apply_node_transform(self, node, shapes) -> bool:
+        """Deshace la compensacion del importador: local nuevo ``N ∘ local``.
+
+        Al recrear los shapes, ``addShapesFromSvg`` mete el nodo en la
+        transformacion LOCAL para que la absoluta no cambie (local
+        ``N⁻¹ ∘ B``). Aqui se devuelve el local a la base B del importador
+        (``N ∘ N⁻¹ ∘ B = B``) antes de capturarla; luego el delta D se compone
+        sobre B y la absoluta final queda ``N ∘ D ∘ B``. Con N identidad no se
+        toca ningun shape.
+        """
+        if _is_identity_transform(node) or not shapes:
+            return False
+        applied = False
+        for shape in shapes:
+            try:
+                local = _transform_values(shape.transformation())
+            except (AttributeError, RuntimeError, TypeError):
+                continue
+            if local is None:
+                continue
+            matrix = _transform_from_values(_compose_transforms(node, local))
+            if matrix is None:
+                continue
+            try:
+                shape.setTransformation(matrix)
+                applied = True
+            except (AttributeError, RuntimeError, TypeError):
+                continue
+        return applied
+
     def _capture_manual_transform(self, layer=None, base=None):
         """Move/Transform manual como DELTA respecto a la base, o ``None``.
 
@@ -2000,16 +2086,22 @@ class LoomisProportionsDocker(DockWidget):
     def _total_transform(self):
         """Transformacion que se ve en el lienzo, en unidades de la capa.
 
-        ``delta ∘ base``: la base del importador primero y el Move despues (es
-        el orden en el que Krita aplica la herramienta).
+        ``N ∘ delta ∘ base``: la base del importador primero, el Move sobre los
+        shapes despues y, al final, la transformacion del nodo (Move/Transform
+        de la capa entera, pestana Mover). Sin N el X/Y del docker ignoraba el
+        desplazamiento del nodo y el redraw devolvia la cabeza a A.
         """
         delta = _normalize_transform(
             getattr(self, "_manual_transform", IDENTITY_TRANSFORM)
         )
         base = getattr(self, "_base_transform", None)
-        if base is None:
-            return delta
-        return _compose_transforms(delta, base)
+        total = delta if base is None else _compose_transforms(delta, base)
+        node = _normalize_transform(
+            getattr(self, "_node_transform", IDENTITY_TRANSFORM)
+        )
+        if _is_identity_transform(node):
+            return total
+        return _compose_transforms(node, total)
 
     def _document_scale(self) -> float:
         """Pixeles del documento por unidad de la capa: ``1/base``.
@@ -2116,6 +2208,12 @@ class LoomisProportionsDocker(DockWidget):
                 or self._drawing):
             return
 
+        # El nodo de la capa puede moverse sin tocar el local de los shapes
+        # (Move/Transform de la pestana Mover). Se recaptura siempre, antes de
+        # leer el delta local, para que el X/Y visible y el siguiente draw lo
+        # incluyan.
+        self._node_transform = self._capture_node_transform()
+
         captured = self._capture_manual_transform()
         if (
             captured is not None
@@ -2135,6 +2233,7 @@ class LoomisProportionsDocker(DockWidget):
             self._log_pivot(
                 f"sync delta old={previous} new={captured}"
                 f" base={_normalize_transform(getattr(self, '_base_transform', None))}"
+                f" N={_normalize_transform(getattr(self, '_node_transform', None))}"
                 f" pos={self.loomis_head.position_x:.1f},"
                 f"{self.loomis_head.position_y:.1f}"
             )
@@ -2177,6 +2276,12 @@ class LoomisProportionsDocker(DockWidget):
         self.sync_manual_position()
         prev_layer = self._last_layer_position
         prev_marker = self._last_pivot_position
+        # N = transformacion del nodo de capa (Move/Transform). Se lee de los
+        # shapes ANTES de borrarlos: al recrearlos, addShapesFromSvg compensa
+        # el nodo en su transformacion local y, sin N, el redraw devolveria la
+        # cabeza a A (fuera del lienzo si el usuario la movio).
+        node = self._capture_node_transform()
+        self._node_transform = node
 
         self._drawing = True
         try:
@@ -2198,6 +2303,11 @@ class LoomisProportionsDocker(DockWidget):
                 added = list(self.loomis_layer.addShapesFromSvg(svg) or [])
             except (AttributeError, RuntimeError, TypeError):
                 added = []
+            # Los shapes nuevos llegan con el nodo compensado en su local
+            # (``N⁻¹ ∘ B``): se deshace para que la base capturada sea B y no
+            # ``N⁻¹ ∘ B``. Despues se aplica el delta D y la absoluta queda
+            # ``N ∘ D ∘ B``, donde el usuario la dejo.
+            self._apply_node_transform(node, added)
             # ANTES de tocar nada: la transformacion que el importador puso a
             # los shapes nuevos es la base (p. ej. 0.24). El delta manual se
             # compone sobre ella; nunca se reaplica el absoluto.
@@ -2236,6 +2346,7 @@ class LoomisProportionsDocker(DockWidget):
                 f" visible={visible_x:.1f},{visible_y:.1f}"
                 f" base={_normalize_transform(self._base_transform)}"
                 f" delta={_normalize_transform(self._manual_transform)}"
+                f" N={_normalize_transform(node)}"
                 f" reapplied={reapplied}"
                 f" layer={_fmt_point(self._last_layer_position)}"
                 f" marker={_fmt_point(self._last_pivot_position)}"
@@ -2323,7 +2434,14 @@ class LoomisProportionsDocker(DockWidget):
         self.schedule_update()
 
     def reset_position(self):
-        """Center the guide and drop the manual Move/Transform offset."""
+        """Center the guide and drop the manual Move/Transform offset.
+
+        Se descarta el delta D de los shapes y se devuelve el nodo al origen
+        con ``Node.move(0, 0)`` (solo traslacion). Si el nodo tuviera rotacion
+        o escala de la pestana Mover, el binding de Krita 5.3.5 no expone
+        getters para invertirlas (solo ``rotateNode``/``scaleNode``): este
+        reset no las deshace; el siguiente ``sync`` las re-captura en N.
+        """
         center_x = self.doc.width() // 2 if self.doc else 0
         center_y = self.doc.height() // 2 if self.doc else 0
         # Reset explicito: ademas de centrar el pivote, se descarta el delta
@@ -2341,6 +2459,9 @@ class LoomisProportionsDocker(DockWidget):
         # devuelve al origen: es un reset explicito del usuario.
         try:
             self.loomis_layer.move(0, 0)
+            # La traslacion del nodo ya esta en el origen; si hubiera rotacion
+            # o escala, el sync siguiente las vuelve a capturar en N.
+            self._node_transform = IDENTITY_TRANSFORM
         except (AttributeError, RuntimeError, TypeError):
             pass
         self.loomis_head.set_position_x(center_x)
