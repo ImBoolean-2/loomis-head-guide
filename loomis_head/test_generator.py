@@ -18,13 +18,14 @@ _pkg = types.ModuleType("loomis_head")
 _pkg.__path__ = [str(Path(__file__).resolve().parent)]
 sys.modules.setdefault("loomis_head", _pkg)
 
-from loomis_head.euclid import Vector3  # noqa: E402
+from loomis_head.euclid import Quaternion, Vector3  # noqa: E402
 from loomis_head.linalg import (  # noqa: E402
     angles_from_quaternion,
     mat3_mul_vec,
     q_axis_angle,
     q_mul,
     q_to_mat3,
+    quaternion_from_angles,
 )
 from loomis_head.loomis_head_generator import LoomisHead3D  # noqa: E402
 
@@ -657,11 +658,41 @@ class _FakeRect:
         return self._w <= 0.0 or self._h <= 0.0
 
 
+def _compose_values(outer, inner):
+    """``outer ∘ inner`` en 6 floats (mismo orden que el plugin)."""
+    a11, a12, a21, a22, adx, ady = outer
+    b11, b12, b21, b22, bdx, bdy = inner
+    return (
+        a11 * b11 + a21 * b12,
+        a12 * b11 + a22 * b12,
+        a11 * b21 + a21 * b22,
+        a12 * b21 + a22 * b22,
+        a11 * bdx + a21 * bdy + adx,
+        a12 * bdx + a22 * bdy + ady,
+    )
+
+
+def _invert_values(values):
+    """Inversa afin en 6 floats, o ``None`` si la parte lineal es degenerada."""
+    m11, m12, m21, m22, dx, dy = values
+    det = m11 * m22 - m21 * m12
+    if abs(det) < 1e-12:
+        return None
+    i11 = m22 / det
+    i12 = -m12 / det
+    i21 = -m21 / det
+    i22 = m11 / det
+    return (i11, i12, i21, i22, -(i11 * dx + i21 * dy), -(i12 * dx + i22 * dy))
+
+
 class _FakeTransform:
     """QTransform afin 2D minimo: m11..dy, map y setMatrix."""
 
     def __init__(self, m11=1.0, m12=0.0, m21=0.0, m22=1.0, dx=0.0, dy=0.0):
         self._m = [float(v) for v in (m11, m12, m21, m22, dx, dy)]
+
+    def values(self):
+        return tuple(self._m)
 
     def m11(self):
         return self._m[0]
@@ -700,6 +731,10 @@ class _FakeShape:
         self._box = _FakeRect(*box)
         self._transform = _FakeTransform()
         self.removed = False
+        # Transformacion del nodo de capa (Move/Transform de la capa entera):
+        # ``absoluteTransformation`` la incluye, ``transformation`` no. La
+        # asigna ``_FakeLayer``; None = capa sin move (N identidad).
+        self._node = None
         # Llamadas a ``setTransformation`` hechas por el plugin (el import lo
         # asigna directo): sirve para comprobar que un delta identidad no toca
         # los shapes y deja intacta la base.
@@ -715,7 +750,9 @@ class _FakeShape:
         return self._transform
 
     def absoluteTransformation(self):
-        return self._transform
+        if self._node is None:
+            return self._transform
+        return _FakeTransform(*_compose_values(self._node, self._transform.values()))
 
     def setTransformation(self, transform):
         self._transform = transform
@@ -726,7 +763,7 @@ class _FakeShape:
 
 
 class _FakeLayer:
-    def __init__(self, shapes=None, base=None):
+    def __init__(self, shapes=None, base=None, node=None):
         self._shapes = list(shapes or [])
         self._parent = object()
         self.rects = []
@@ -734,6 +771,10 @@ class _FakeLayer:
         # identidad (shapes de los fakes clasicos); con ``(0.24, 0, 0, 0.24,
         # 0, 0)`` se imita Krita en un lienzo a 300 ppp.
         self.base = tuple(base) if base is not None else None
+        # Transformacion del nodo de capa (Move/Transform de la capa entera).
+        # Se puede cambiar en cualquier momento: los shapes no ven el cambio en
+        # su local, solo en ``absoluteTransformation``.
+        self.node = tuple(node) if node is not None else None
 
     def parentNode(self):
         return self._parent
@@ -742,7 +783,10 @@ class _FakeLayer:
         return "Loomis Head 1"
 
     def shapes(self):
-        return [shape for shape in self._shapes if not shape.removed]
+        alive = [shape for shape in self._shapes if not shape.removed]
+        for shape in alive:
+            shape._node = self.node
+        return alive
 
     def addShapesFromSvg(self, svg):
         import re
@@ -757,11 +801,18 @@ class _FakeLayer:
             _FakeShape("loomis-pivot", (cx - 0.5, cy - 0.5, 1.0, 1.0)),
         ]
         if self.base is not None:
+            local = self.base
+            if self.node is not None:
+                # Krita compensa el nodo en el local: ``N⁻¹ ∘ B``. Lo hace el
+                # importador, no el plugin (asignacion directa).
+                inverse = _invert_values(self.node)
+                if inverse is not None:
+                    local = _compose_values(inverse, self.base)
             for shape in created:
-                # Asignacion directa: la base la pone el importador, no el
-                # plugin (no cuenta como ``setTransformation``).
-                shape._transform = _FakeTransform(*self.base)
+                shape._transform = _FakeTransform(*local)
         self._shapes.extend(created)
+        for shape in created:
+            shape._node = self.node
         return created
 
     def position(self):
@@ -910,6 +961,7 @@ class LayerTransformTests(unittest.TestCase):
         # Base del importador de SVG; en estos fakes los shapes se crean a
         # identidad salvo que el test pida una base (0.24, como Krita).
         docker._base_transform = None
+        docker._node_transform = plugin.IDENTITY_TRANSFORM
         docker._transform_pending_apply = False
         docker._pivot_shape = None
         docker._last_pivot_position = None
@@ -1529,6 +1581,184 @@ class LayerTransformTests(unittest.TestCase):
         self.assertEqual(compose(total, invert(base)), move)
         # Identidad: componer con la inversa deja la matriz original.
         self.assertEqual(compose(compose(base, invert(base)), base), base)
+
+
+    # --- 0.7.15: transformacion del NODO de capa (pestana Mover) -----------
+    #
+    # Mover/Transformar la capa entera no toca el local de los shapes; el
+    # desplazamiento vive en el nodo y solo se ve en ``absoluteTransformation``.
+    # El importador de SVG, al recrear los shapes, compensa el nodo en el local
+    # (``N⁻¹ ∘ B``). Sin re-normalizar, el redraw devolvia la cabeza a A (fuera
+    # del lienzo si el usuario la habia movido).
+
+    NODE_MOVE = (1.0, 0.0, 0.0, 1.0, 120.0, 80.0)
+
+    def _make_node_docker(self):
+        layer = _FakeLayer([], base=self.BASE_024)
+        model = LoomisHead3D()
+        model.set_position_x(1660.0)
+        model.set_position_y(447.0)
+        doc = _FakeDoc(layers=[layer])
+        return self._make_docker(layer, model, doc), layer, model
+
+    def _expected_visible(self, total, model):
+        x, y = self.plugin._transform_point(total, model.position_x, model.position_y)
+        return (x / 0.24, y / 0.24)
+
+    def _assert_local_base(self, layer):
+        for shape in layer.shapes():
+            transform = shape.transformation()
+            self.assertAlmostEqual(transform.m11(), 0.24)
+            self.assertAlmostEqual(transform.m12(), 0.0)
+            self.assertAlmostEqual(transform.m21(), 0.0)
+            self.assertAlmostEqual(transform.m22(), 0.24)
+            self.assertAlmostEqual(transform.dx(), 0.0)
+            self.assertAlmostEqual(transform.dy(), 0.0)
+
+    def _assert_absolute(self, layer, total):
+        for shape in layer.shapes():
+            absolute = shape.absoluteTransformation()
+            self.assertAlmostEqual(absolute.m11(), total[0])
+            self.assertAlmostEqual(absolute.m12(), total[1])
+            self.assertAlmostEqual(absolute.m21(), total[2])
+            self.assertAlmostEqual(absolute.m22(), total[3])
+            self.assertAlmostEqual(absolute.dx(), total[4])
+            self.assertAlmostEqual(absolute.dy(), total[5])
+
+    def test_node_move_survives_redraw_and_keeps_the_visible_xy(self):
+        docker, layer, model = self._make_node_docker()
+        docker.draw_lines_with_vectors(samples=16)
+        layer.node = self.NODE_MOVE
+        docker.sync_manual_position()
+
+        # El Move de la capa es N, no un delta de los locales.
+        self.assertEqual(docker._node_transform, self.NODE_MOVE)
+        self.assertEqual(docker._manual_transform, self.plugin.IDENTITY_TRANSFORM)
+
+        total = self.plugin._compose_transforms(self.NODE_MOVE, self.BASE_024)
+        expected = self._expected_visible(total, model)
+        visible = docker._visible_position()
+        self.assertAlmostEqual(visible[0], expected[0], places=6)
+        self.assertAlmostEqual(visible[1], expected[1], places=6)
+        self.assertNotAlmostEqual(visible[0], 1660.0, places=1)
+
+        docker.draw_lines_with_vectors(samples=16)
+        # El local vuelve a B (no N⁻¹∘B) y la absoluta conserva N∘B.
+        self._assert_local_base(layer)
+        self._assert_absolute(layer, total)
+        visible_after = docker._visible_position()
+        self.assertAlmostEqual(visible_after[0], expected[0], places=6)
+        self.assertAlmostEqual(visible_after[1], expected[1], places=6)
+
+    def test_node_rotation_survives_redraw(self):
+        docker, layer, model = self._make_node_docker()
+        docker.draw_lines_with_vectors(samples=16)
+        node = self._rotated(30.0, dx=15.0, dy=-5.0)
+        layer.node = node
+        docker.sync_manual_position()
+        self.assertTrue(self.plugin._same_transform(docker._node_transform, node))
+
+        total = self.plugin._compose_transforms(node, self.BASE_024)
+        expected = self._expected_visible(total, model)
+        docker.draw_lines_with_vectors(samples=16)
+
+        self._assert_local_base(layer)
+        self._assert_absolute(layer, total)
+        visible = docker._visible_position()
+        self.assertAlmostEqual(visible[0], expected[0], places=6)
+        self.assertAlmostEqual(visible[1], expected[1], places=6)
+
+    def test_node_scale_survives_redraw(self):
+        docker, layer, model = self._make_node_docker()
+        docker.draw_lines_with_vectors(samples=16)
+        node = (1.5, 0.0, 0.0, 1.5, 30.0, -20.0)
+        layer.node = node
+        docker.sync_manual_position()
+
+        total = self.plugin._compose_transforms(node, self.BASE_024)
+        expected = self._expected_visible(total, model)
+        docker.draw_lines_with_vectors(samples=16)
+
+        self._assert_local_base(layer)
+        self._assert_absolute(layer, total)
+        visible = docker._visible_position()
+        self.assertAlmostEqual(visible[0], expected[0], places=6)
+        self.assertAlmostEqual(visible[1], expected[1], places=6)
+
+    def test_node_and_delta_compose_as_n_delta_base(self):
+        """Move de shapes (D) + Move de capa (N): local D∘B, absoluta N∘D∘B."""
+        docker, layer, model = self._make_node_docker()
+        delta = (0.8, 0.1, -0.1, 0.9, 40.0, 25.0)
+        docker._manual_transform = delta
+        docker.draw_lines_with_vectors(samples=16)  # crea los shapes con D
+
+        node = self._rotated(15.0, dx=60.0, dy=10.0)
+        layer.node = node
+        docker.sync_manual_position()
+        self.assertEqual(docker._manual_transform, delta)
+        self.assertTrue(self.plugin._same_transform(docker._node_transform, node))
+
+        docker.draw_lines_with_vectors(samples=16)
+
+        base = self.BASE_024
+        local_expected = self.plugin._compose_transforms(delta, base)
+        for shape in layer.shapes():
+            transform = shape.transformation()
+            for actual, expected in zip(
+                (transform.m11(), transform.m12(), transform.m21(),
+                 transform.m22(), transform.dx(), transform.dy()),
+                local_expected,
+            ):
+                self.assertAlmostEqual(actual, expected, places=6)
+        total = self.plugin._compose_transforms(node, local_expected)
+        self._assert_absolute(layer, total)
+        expected_visible = self._expected_visible(total, model)
+        self.assertAlmostEqual(docker._visible_position()[0], expected_visible[0], places=6)
+        self.assertAlmostEqual(docker._visible_position()[1], expected_visible[1], places=6)
+
+    def test_identity_node_does_not_touch_the_shapes(self):
+        """Contrato 0.7.10: con N y D identidad, ni un ``setTransformation``."""
+        docker, layer, model = self._make_node_docker()
+        docker.draw_lines_with_vectors(samples=16)
+        layer.node = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        docker.sync_manual_position()
+        docker.draw_lines_with_vectors(samples=16)
+        for shape in layer.shapes():
+            self.assertEqual(shape.set_calls, 0)
+        self.assertEqual(docker._node_transform, self.plugin.IDENTITY_TRANSFORM)
+        self.assertEqual(docker._manual_transform, self.plugin.IDENTITY_TRANSFORM)
+
+
+class QuaternionAngleAxisTests(unittest.TestCase):
+    """El error de coma flotante no puede sacar ``acos`` de [-1, 1]."""
+
+    def test_get_angle_axis_clamps_w_out_of_range(self):
+        for w in (1.0000000000000002, -1.0000000000000002):
+            with self.subTest(w=w):
+                angle, axis = Quaternion(w, 0.0, 0.0, 0.0).get_angle_axis()
+                self.assertTrue(math.isfinite(angle))
+                for value in (axis.x, axis.y, axis.z):
+                    self.assertTrue(math.isfinite(value))
+                self.assertEqual((axis.x, axis.y, axis.z), (1.0, 0.0, 0.0))
+
+    def test_angles_from_quaternion_near_pi_is_finite(self):
+        cases = [
+            (-7.0, -180.0, -180.0),
+            (-7.0, -180.0, 180.0),
+            (-7.0, 180.0, -180.0),
+            (-7.0, 179.999999, -180.000001),
+            (0.0, -180.0, -179.9999999),
+        ]
+        for yaw, pitch, roll in cases:
+            with self.subTest(case=(yaw, pitch, roll)):
+                q = quaternion_from_angles(
+                    math.radians(yaw), math.radians(pitch), math.radians(roll)
+                )
+                angles = angles_from_quaternion(q)
+                for value in angles:
+                    self.assertTrue(
+                        math.isfinite(value), f"angulo no finito: {angles}"
+                    )
 
 
 class EventPositionTests(unittest.TestCase):
