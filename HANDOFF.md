@@ -20,6 +20,25 @@ dónde están las cosas. El detalle histórico está en `CHANGELOG.md` y
   histórico en `release/`. **0.7.14 está pendiente del gate manual** y no tiene ZIP ni
   patch todavía.
 
+## Estado 0.7.15 (hotfix de prueba, rama `fase/6b-move`)
+
+Build **0.7.15** sobre 0.7.14 (`edfba6d`) con dos fixes reportados por el operador en
+Krita real. Worktree: `/tmp/opencode/loomis-hotfix`. **Sin push, sin instalar, sin ZIP ni
+patch**; pendiente del gate manual.
+
+- **Crash del cuaternión**: `euclid.py::Quaternion.get_angle_axis` satura
+  `w = max(-1.0, min(1.0, self.w))` antes de `acos`/`sqrt`. Reproduce el
+  `ValueError: math domain error` al rotar con X=-7, Y=-180, Z=-180.
+- **Cabeza fuera del lienzo al mover desde la pestaña Mover**: el plugin ahora captura
+  `N = absoluteTransformation ∘ transformation⁻¹` antes de borrar los shapes, normaliza
+  los nuevos con `N` (para que su local vuelva a la base `B`) y usa `N ∘ D ∘ B` como total
+  para el X/Y visible. `N` no se persiste en `guides.json` (vive en el `.kra`).
+- **Tests**: `test_generator` + `test_asaro` → **160 OK**; UI offscreen → **16 OK**;
+  `py_compile` OK.
+- **Gate manual pendiente**: mover/rotar/escalar con la pestaña Mover y redibujar en un
+  lienzo a 300 ppp, más el slider de rotación en ±180. No generar ZIP/patch ni instalar
+  hasta pasarlo. Detalle en `release/RELEASE-NOTES-0.7.15.md`.
+
 ## Estado 0.7.14 (en `fase/1-pr1`, pendiente de gate manual)
 
 Plugin Krita 5.3.5 + PyQt5, con shim PyQt6. 6 pestañas: Ajustes, Mover, Guías, Rasgos,

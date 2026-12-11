@@ -598,3 +598,47 @@ validar en Krita.
 - **Pendiente del gate manual**: 0.7.14 **no se publica todavía**; falta validar en Krita
   real que a 361 px la barra de pestañas hace scroll y que Library y Apply se ven y
   responden. Después se generarán el ZIP y el patch (no incluidos en este commit).
+
+## 0.7.15 — 2026-12-11
+
+Hotfix de la build de prueba 0.7.14 sobre `fase/1-pr1`. Dos fallos reportados por el
+operador en Krita real, tratados por separado porque tienen causas distintas.
+
+- **Crash al mover el slider de rotación (`ValueError: math domain error`)**: al
+  descomponer la rotación del trackball, `angles_from_quaternion` genera un cuaternión de
+  roll `q_roll` cuyo `w` puede salir del rango `[-1, 1]` por error de coma flotante
+  (`w = ±(1 + ε)`). `Quaternion.get_angle_axis` solo normalizaba con `w > 1` y llamaba a
+  `math.acos(self.w)` sin saturar, así que `acos(-1.0000000000000002)` lanzaba
+  `ValueError` y tumbaba el slot del slider. Arreglo en `euclid.py`: se satura
+  `w = max(-1.0, min(1.0, self.w))` y se usa ese valor para `acos` y para
+  `sqrt(1 - w*w)`; el resto de la lógica (eje `(1, 0, 0)` cuando `s < 0.001`) no cambia.
+- **La cabeza desaparecía al mover desde la pestaña Mover**: mover/transformar la capa
+  entera cambia la transformación del **nodo**; la `transformation()` local de los shapes
+  no cambia, pero la `absoluteTransformation()` sí. El plugin solo capturaba el delta `D`
+  de las locales, así que `N` se perdía. Peor: al borrar y reimportar shapes,
+  `addShapesFromSvg` compensa el nodo en el local de los nuevos (`N⁻¹ ∘ B`), y el redraw
+  devolvía la cabeza a `A` (fuera del lienzo con X=1262, Y=-301). Arreglo en
+  `loomis_head_plugin.py`:
+  - Antes de borrar, se captura `N = absoluteTransformation ∘ transformation⁻¹` del shape
+    representativo (marcador `loomis-pivot` si está; si no, el primero legible; identidad
+    si no se puede leer).
+  - Tras `addShapesFromSvg` se normaliza cada shape nuevo con `N` por la izquierda
+    (`N ∘ local`) para que el local vuelva a la base `B` del importador, antes de
+    capturarla. Después se aplica `D` como siempre: local `D ∘ B`, absoluta `N ∘ D ∘ B`.
+  - `_total_transform()` pasa a ser `N ∘ D ∘ B`; `_visible_position` y
+    `_set_visible_position` lo usan, así que el X/Y del docker muestra y mueve a `B` (no a
+    `A`) y el Move de la capa ya no se pierde.
+  - `sync_manual_position` recaptura `N` en cada sondeo; no se persiste en `guides.json`
+    (Krita lo guarda en el `.kra` y se re-deriva al abrir/sincronizar).
+  - `pivot.log` añade `N=` en las líneas `draw`/`sync`. Con `N` y `D` identidad no se llama
+    a `setTransformation` (contrato 0.7.10). `reset_position` sigue reseteando `D` y la
+    traslación del nodo; si el nodo tuviera rotación/escala, el binding 5.3.5 no expone
+    getters para invertirlas y se documenta el límite.
+- **Tests**: 7 nuevos en `test_generator.py` (160 OK con `test_asaro`): clamp de
+  `get_angle_axis` con `w = ±1.0000000000000002` y `angles_from_quaternion` con
+  `(-7, -180, -180)` y variantes cerca de ±180; secuencia de draw con `N` para move,
+  rotate, scale, combinación con `D ≠ I` y `N` identidad (local vuelve a `B`, absoluta
+  `N ∘ D ∘ B`, X/Y estable). UI offscreen: **16 OK** sin cambios. `py_compile`: OK.
+- **No publicada**: 0.7.15 es build de prueba; falta el gate manual en Krita real (mover
+  desde la pestaña Mover, rotar el slider y redibujar en un lienzo a 300 ppp). Sin ZIP ni
+  patch hasta pasar el gate.
