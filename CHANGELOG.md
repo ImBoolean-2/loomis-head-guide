@@ -550,6 +550,10 @@ validar en Krita.
   pasa) y `test_flag_rows_siguen_conectadas` (marcar/desmarcar `show_ears` tras
   `sync_from_model()` sigue escribiendo en el modelo). `test_generator` + `test_asaro`
   siguen en **153 OK** y `python3 -m py_compile *.py` pasa.
+- **Test de regresión de QAM** (posterior a la build publicada):
+  `test_docker_no_tapa_widget_actions` exige `actions()` con QActions en los 247 widgets
+  del docker; con el `.ui` de 0.5.0 falla con `'QHBoxLayout' object is not callable`
+  (UI offscreen: **12 OK**).
 - **Publicada**: `release/loomis-head-guide-0.7.13.zip` (35 entradas: 31 ficheros + 4
   carpetas, sin `__pycache__`/`.pyc`/`.bak`) y `release/loomis-head-guide-0.7.13.patch`
   (acumulado desde `b8a762d`, sin `release/` ni `docs/media/`; cifras exactas en

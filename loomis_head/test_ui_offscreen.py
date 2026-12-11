@@ -315,6 +315,49 @@ class DockerOffscreenTests(unittest.TestCase):
         box.setChecked(before)
         self.assertEqual(bool(docker.loomis_head.show_ears), before)
 
+    def test_docker_no_tapa_widget_actions(self):
+        """Ningun widget del docker puede tapar ``QWidget.actions()``.
+
+        ``uic.loadUi()`` crea un atributo por cada ``name=`` del .ui. En 0.5.0
+        el layout de la fila de acciones se llamaba ``actions``, asi que
+        ``docker.ui.actions`` era un ``QHBoxLayout`` y cualquier plugin que
+        escanee dockers (Quick Access Manager) recibia ``TypeError:
+        'QHBoxLayout' object is not callable`` al pedir las QAction y perdia
+        todas sus quick actions. El metodo tapado solo delata al invocarlo:
+        basta con que ``actions()`` funcione en los 247 widgets y devuelva una
+        lista de ``QAction``.
+        """
+        docker = self.docker
+        docker.resize(520, 900)
+        docker.show()
+        self.app.processEvents()
+        qtw = _qt_binding()
+        # En PyQt6 QAction se mudo de QtWidgets a QtGui.
+        action_class = getattr(qtw, "QAction", None) or self.qt_compat.QtGui.QAction
+        widget_class = self.qt_compat.QWidget
+        widgets = []
+        for widget in (
+            [docker, docker.ui]
+            + docker.ui.findChildren(widget_class)
+            + docker.findChildren(widget_class)
+        ):
+            if not any(widget is seen for seen in widgets):
+                widgets.append(widget)
+        self.assertGreater(len(widgets), 2, "el docker no expuso widgets que escanear")
+        for widget in widgets:
+            label = "%s#%s" % (
+                type(widget).__name__,
+                widget.objectName() or "<sin nombre>",
+            )
+            actions = widget.actions()
+            self.assertIsInstance(
+                actions, list, f"{label}: actions() no devuelve una lista"
+            )
+            for action in actions:
+                self.assertIsInstance(
+                    action, action_class, f"{label}: {action!r} no es una QAction"
+                )
+
     def _seed_grimorio(self, head):
         """Crea el grimorio.json del sandbox (XDG_DATA_HOME temporal)."""
         path = self.docker._grimorio_file()
