@@ -18,6 +18,7 @@ Opciones:
 from __future__ import annotations
 
 import argparse
+import math
 import statistics
 import sys
 import time
@@ -46,7 +47,9 @@ def bench(fn, samples: int, warmup: int) -> tuple[float, float]:
         fn()
         times.append((time.perf_counter() - t0) * 1000.0)
     times.sort()
-    return statistics.median(times), times[int(len(times) * 0.95) - 1]
+    # p95 nearest-rank: rango ceil(0.95*n), indice rango-1 (acotado al ultimo).
+    rank = math.ceil(0.95 * len(times)) - 1
+    return statistics.median(times), times[min(len(times) - 1, rank)]
 
 
 def loomis_case(rot: bool, features: bool, hair: bool, size: tuple[int, int], samples: int):
@@ -61,6 +64,17 @@ def loomis_case(rot: bool, features: bool, hair: bool, size: tuple[int, int], sa
     return lambda: model.build_svg(size[0], size[1], samples=samples)
 
 
+def positive_int(text: str) -> int:
+    """Entero >= 1 para argparse, con error claro en vez de traceback."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"entero positivo esperado, recibido {text!r}")
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"debe ser >= 1, recibido {value}")
+    return value
+
+
 def asaro_case(detail: int = 2):
     model = asaro_mod.AsaroHead()
     model.set_detail(detail)
@@ -70,8 +84,8 @@ def asaro_case(detail: int = 2):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--n", type=int, default=60)
-    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--n", type=positive_int, default=60)
+    parser.add_argument("--runs", type=positive_int, default=3)
     parser.add_argument("--warmup", type=int, default=5)
     args = parser.parse_args()
 
