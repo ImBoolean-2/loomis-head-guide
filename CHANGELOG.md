@@ -563,3 +563,32 @@ validar en Krita.
   los arreglos de Grimorio de la 0.7.12 y la UI offscreen pasa **11** tests. 0.7.13 es la
   última build pública; 0.7.3 a 0.7.12 siguen siendo locales y 0.7.2 queda como histórico
   en `release/`.
+
+## 0.7.14 — 2026-12-11
+
+- **Layout compacto del docker (PR #1 de gusdeyw)**: la biblioteca (presets, Delay y
+  resets) se mueve a una sexta pestaña **Library**, el preview 3D baja de 240 a un rango
+  140–240 px y el mínimo del `.ui`/`preview.py` pasa de 160 a 140. Las cinco pestañas
+  anteriores conservan su índice; Library se añade al final. El merge conserva la autoría
+  de gusdeyw y el test QAM de main.
+- **`Aplicar al lienzo` fuera de las pestañas**: `saveButton` sale del grid de Library y
+  se coloca en el bloque fijo, a ancho completo bajo la fila de **Vista**, porque es la
+  acción que vuelca la cabeza al lienzo y no una operación de biblioteca. En Library
+  quedan los tres resets en un grid 2×2 (`resetButton`/`resetPositionButton` arriba,
+  `resetSettingsButton` ocupando las dos columnas abajo). Conexiones y comportamiento no
+  cambian.
+- **Mínimo honesto**: `DOCKER_MIN_WIDTH/HEIGHT` pasa a **320/340** y se documenta en el
+  código que el suelo real lo pone el layout del `.ui`: **361 × 373 px** medidos offscreen
+  con fuente de 9 pt (antes del cambio, 361 × 338 con el Apply dentro de Library). El
+  docker no baja de ahí sin recortar; no se promete 240×300.
+- **Tests nuevos** en `test_ui_offscreen.py` (mantiene el test QAM y el de 6 pestañas):
+  `test_apply_button_fuera_de_tabs` (no es descendiente de `tabs` y se ve a 361×400),
+  `test_compact_min_size` (`minimumSizeHint()` ≤ 380 × 420), `test_library_actions_accesibles`
+  (resets, Delay y presets en `library_page`, visibles y conectados) y
+  `test_tab_bar_scroll_at_min` (6 pestañas, scroll activo a 361 px y Library en el índice 5).
+  El stub de `DockWidget` aloja el `.ui` como hace Krita, para que la visibilidad medida sea
+  real. UI offscreen: **16 OK** en el flatpak. `test_generator` + `test_asaro` siguen en
+  **153 OK** y `python3 -m py_compile *.py` pasa.
+- **Pendiente del gate manual**: 0.7.14 **no se publica todavía**; falta validar en Krita
+  real que a 361 px la barra de pestañas hace scroll y que Library y Apply se ven y
+  responden. Después se generarán el ZIP y el patch (no incluidos en este commit).

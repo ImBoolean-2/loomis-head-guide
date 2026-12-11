@@ -27,8 +27,12 @@ The improvements in this fork are by **imboolean** (see [CREDITS.md](CREDITS.md)
 
 ## Features
 
-- **Tabbed docker**: the head, 3D preview, view selector, library and action buttons stay
-  fixed; Settings, Move, Guides, Features and Hair live in scrollable tabs.
+- **Tabbed docker**: the head, 3D preview, view selector and **Aplicar al lienzo** stay
+  fixed; Settings, Move, Guides, Features, Hair and Library live in scrollable tabs.
+- **Compact docker (0.7.14)**: six tabs fit at the docker's real minimum of about
+  **361 × 373 px** (offscreen, 9 pt font); narrower than the tab bar's 494 px, the tab strip
+  uses scroll buttons, so Library stays reachable. `setMinimumSize` asks for 320 × 340; the
+  `.ui` layout is the actual floor.
 - **Two head models**: a **Model** combo switches between the **Loomis** construction and a
   low-poly **Asaro** planar bust (face contours with planes, edges, detail level and a
   neck). Each model keeps its own state, so switching back and forth does not lose features
@@ -243,9 +247,10 @@ python3 -m unittest test_generator test_asaro -v
 
 The **153** unit tests (76 generator + 77 Asaro) do not need Krita, Qt or PyQt5. The
 docker acceptance test needs Qt but **not** Krita: it builds `LoomisProportionsDocker`
-with a `krita` stub and no document (five tabs, Delay 50–5000 ms at 500, model panels and
-`_visible_position()`). It skips with `unittest.SkipTest` when no PyQt5/PyQt6 is available,
-so the plain suite stays green on a host without Qt:
+with a `krita` stub and no document (**16 checks**: six tabs with scroll at 361 px,
+`Aplicar al lienzo` outside the tabs, the library actions visible, Delay 50–5000 ms at
+500, model panels and `_visible_position()`). It skips with `unittest.SkipTest` when no
+PyQt5/PyQt6 is available, so the plain suite stays green on a host without Qt:
 
 ```bash
 # host: SKIP unless PyQt5 is installed

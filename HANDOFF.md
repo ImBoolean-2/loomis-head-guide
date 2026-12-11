@@ -1,4 +1,4 @@
-# Loomis Head Guide — Handoff 2026-11-12
+# Loomis Head Guide — Handoff 2026-12-11
 
 Este documento es para el siguiente chat/agente. Resume el estado real del proyecto
 después de la migración al disco Share, lo que está cerrado, lo que falta validar y
@@ -12,11 +12,37 @@ dónde están las cosas. El detalle histórico está en `CHANGELOG.md` y
 - **Plugin instalado en Krita:** `~/.var/app/org.kde.krita/data/krita/pykrita/loomis_head`
   → versión **0.7.13**, backups `.bak-0.7.13-<fecha>` (2 ficheros: `features_dialog.py`,
   `__init__.py`), `.bak-0.7.12-…` (18 ficheros) y anteriores.
-- **Repo git:** mismo proyecto, HEAD `9fb4332` más los cambios 0.7.11, 0.7.12 y 0.7.13
-  (sin commit ni push).
+- **Repo git:** main en `bed0baf` (0.7.13 publicada + test QAM); la 0.7.14 vive en la
+  rama **`fase/1-pr1`**, worktree `/tmp/opencode/loomis-f1`, con el merge del PR #1 y sus
+  commits (sin push).
 - **Release pública:** **0.7.13** (`loomis-head-guide-0.7.13.zip` + `.patch` +
   `RELEASE-NOTES-0.7.13.md`); 0.7.3–0.7.12 son builds locales y 0.7.2 queda como
-  histórico en `release/`.
+  histórico en `release/`. **0.7.14 está pendiente del gate manual** y no tiene ZIP ni
+  patch todavía.
+
+## Estado 0.7.14 (en `fase/1-pr1`, pendiente de gate manual)
+
+Plugin Krita 5.3.5 + PyQt5, con shim PyQt6. 6 pestañas: Ajustes, Mover, Guías, Rasgos,
+Pelo y **Library** (al final). 0.7.14 = 0.7.13 + el layout compacto del **PR #1 de
+gusdeyw**, más estas correcciones de diseño:
+
+- **`Aplicar al lienzo` fijo**: `saveButton` sale del grid de Library y va a ancho completo
+  en el bloque fijo, bajo la fila **Vista**; la acción queda visible sin abrir pestañas.
+- **Library 2×2**: `resetButton`/`resetPositionButton` en la fila 0 y
+  `resetSettingsButton` ocupando las dos columnas de la fila 1. Conexiones intactas.
+- **Mínimo honesto**: `DOCKER_MIN_WIDTH/HEIGHT = 320/340`, pero el suelo real lo pone el
+  layout del `.ui`: **361 × 373 px** medidos offscreen con fuente de 9 pt. No se promete
+  240×300. Las 6 pestañas piden 494 px, así que por debajo de ~494 la barra usa scroll y
+  Library sigue siendo alcanzable.
+- **Tests:** `test_ui_offscreen.py` pasa **16 OK** en el flatpak (12 previos + 4 de
+  0.7.14: Apply fuera de tabs, mínimo compacto, acciones de Library y scroll a 361 px).
+  `test_generator` + `test_asaro`: **153 OK**. `python3 -m py_compile *.py`: OK.
+
+**Gate manual antes de publicar:** abrir el docker en Krita real, estrecharlo a ~361 px y
+comprobar que la barra de pestañas hace scroll, que **Library** es la última y accesible,
+que **Aplicar al lienzo** se ve sin abrir pestañas y que los tres resets siguen
+respondiendo. Solo después: generar ZIP/patch 0.7.14 y actualizar `release/`.
+No instalar 0.7.14 en `~/.var/app/.../pykrita` hasta pasar el gate.
 
 ## Estado actual (0.7.13 publicada)
 
